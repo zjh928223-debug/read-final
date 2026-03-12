@@ -1071,7 +1071,9 @@
         user-select: none;
         z-index: 0;
         opacity: 0;
-        transition: opacity .12s ease;
+        transition: none;
+        image-rendering: -webkit-optimize-contrast;
+        image-rendering: crisp-edges;
     }
     .chunk-note-tag.image-mode .chunk-note-image {
         opacity: 1;
@@ -1193,6 +1195,10 @@
         opacity: 1;
         display: flex;
     }
+    .chunk-note-tag.editing .chunk-note-image {
+        display: none;
+        opacity: 0 !important;
+    }
     .chunk-note-tag.editing.compact .chunk-note-resize-handle {
         display: flex;
     }
@@ -1203,6 +1209,10 @@
     [data-theme="dark"] .chunk-note-modal-resize::after {
         border-right-color: rgba(255,255,255,0.72);
         border-bottom-color: rgba(255,255,255,0.72);
+    }
+    [data-theme="dark"] .chunk-note-drag-handle,
+    [data-theme="dark"] .chunk-note-modal-handle {
+        color: rgba(255,255,255,0.62);
     }
     .chunk-note-delete-dialog {
         position: fixed;
