@@ -1039,9 +1039,27 @@
     function getChunkNoteWrapTokens(text) {
         const t = String(text || '');
         if (!t) return [];
-        // Use word tokens for spaced languages, char tokens for CJK-heavy text.
+        // Keep whitespaces as tokens and split CJK/continuous text into chars for better vertical fitting.
         if (/\s/.test(t)) return t.split(/(\s+)/).filter(Boolean);
         return Array.from(t);
+    }
+
+    function splitTokenToFitWidth(ctx, token, maxWidth) {
+        if (!token) return [''];
+        if (ctx.measureText(token).width <= maxWidth) return [token];
+        const parts = [];
+        let buf = '';
+        for (const ch of Array.from(token)) {
+            const candidate = buf + ch;
+            if (buf && ctx.measureText(candidate).width > maxWidth) {
+                parts.push(buf);
+                buf = ch;
+            } else {
+                buf = candidate;
+            }
+        }
+        if (buf) parts.push(buf);
+        return parts.length ? parts : [token];
     }
 
     function wrapChunkNoteTextForCanvas(ctx, text, maxWidth) {
@@ -1049,17 +1067,45 @@
         if (!tokens.length) return [''];
         const lines = [];
         let line = '';
-        tokens.forEach((tk) => {
-            const candidate = line + tk;
-            if (!line || ctx.measureText(candidate).width <= maxWidth) {
-                line = candidate;
-                return;
-            }
-            lines.push(line);
-            line = tk.trimStart();
+        tokens.forEach((tkRaw) => {
+            const tkParts = splitTokenToFitWidth(ctx, tkRaw, maxWidth);
+            tkParts.forEach((tk) => {
+                const candidate = line + tk;
+                if (!line || ctx.measureText(candidate).width <= maxWidth) {
+                    line = candidate;
+                } else {
+                    lines.push(line);
+                    line = tk.trimStart();
+                }
+            });
         });
         if (line) lines.push(line);
         return lines.length ? lines : [''];
+    }
+
+    function fitChunkNoteCanvasLayout(ctx, text, maxWidth, maxHeight, maxFontSize) {
+        const minFs = 7;
+        const maxFs = Math.max(minFs, Math.min(52, Math.round(maxFontSize || 16)));
+        let lo = minFs;
+        let hi = maxFs;
+        let best = { fs: minFs, lines: [String(text || '')], lineHeight: Math.max(9, Math.round(minFs * 1.22)) };
+
+        for (let i = 0; i < 14; i++) {
+            const mid = (lo + hi) / 2;
+            const fs = Math.max(minFs, Math.floor(mid));
+            const lineHeight = Math.max(9, Math.round(fs * 1.22));
+            ctx.font = `${fs}px ${getChunkNoteMeasureFont()}`;
+            const lines = wrapChunkNoteTextForCanvas(ctx, text, maxWidth);
+            const totalH = lines.length * lineHeight;
+            const fits = totalH <= maxHeight;
+            if (fits) {
+                best = { fs, lines, lineHeight };
+                lo = mid;
+            } else {
+                hi = mid;
+            }
+        }
+        return best;
     }
 
     function renderChunkNoteImage(tag, note) {
@@ -1086,22 +1132,25 @@
         ctx.clearRect(0, 0, w, h);
 
         const baseFs = getChunkNoteBaseFontSize();
-        const fs = Math.max(12, Math.min(baseFs, sanitizeChunkNoteFontSize(note && note.fontSize)));
+        const maxFs = Math.min(baseFs, sanitizeChunkNoteFontSize(note && note.fontSize));
         const color = (note && note.color) || getComputedStyle(document.documentElement).getPropertyValue('--chunk-note-color').trim() || '#4b5563';
-        const padX = 8;
-        const padY = 4;
-        const lineHeight = Math.max(14, Math.round(fs * 1.28));
+        const padX = Math.max(3, Math.min(8, Math.round(w * 0.08)));
+        const padY = Math.max(2, Math.min(6, Math.round(h * 0.08)));
         const maxTextW = Math.max(8, w - padX * 2);
-        const maxLines = Math.max(1, Math.floor((h - padY * 2) / lineHeight));
+        const maxTextH = Math.max(8, h - padY * 2);
+        const layout = fitChunkNoteCanvasLayout(ctx, text, maxTextW, maxTextH, maxFs);
 
         ctx.fillStyle = color;
         ctx.textBaseline = 'top';
-        ctx.font = `${fs}px ${getChunkNoteMeasureFont()}`;
-        const lines = wrapChunkNoteTextForCanvas(ctx, text, maxTextW).slice(0, maxLines);
-        lines.forEach((ln, idx) => {
-            ctx.fillText(ln, padX, padY + idx * lineHeight, maxTextW);
+        ctx.font = `${layout.fs}px ${getChunkNoteMeasureFont()}`;
+        const drawLines = layout.lines;
+        const usedH = drawLines.length * layout.lineHeight;
+        const startY = Math.max(padY, Math.floor((h - usedH) / 2));
+        drawLines.forEach((ln, idx) => {
+            ctx.fillText(ln, padX, startY + idx * layout.lineHeight, maxTextW);
         });
 
+        if (note) note.fontSize = layout.fs;
         imgEl.src = canvas.toDataURL('image/png');
         tag.classList.add('image-mode');
     }
@@ -1192,8 +1241,8 @@
             const sw = rect.width;
             const sh = rect.height;
             const baseLayout = getChunkNoteLayoutBase();
-            const minW = Math.max(88, baseLayout.minW || 40);
-            const minH = Math.max(32, baseLayout.minH || 18);
+            const minW = Math.max(44, baseLayout.minW || 40);
+            const minH = Math.max(20, baseLayout.minH || 18);
             let lastW = sw;
             let lastH = sh;
             let rafId = 0;
@@ -1206,6 +1255,7 @@
                 if (textEl && !tag.classList.contains('image-mode')) {
                     applyChunkNoteTextStyle(textEl, note, { forceFit: true, fastFit: true });
                 }
+                renderChunkNoteImage(tag, note);
                 scheduleChunkNoteConnectorRedraw();
             };
             const move = (ev) => {
