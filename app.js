@@ -2128,6 +2128,9 @@
         }
     }
     themeToggleBtn.addEventListener('click', () => {
+        if (typeof window.__lockChunkNoteDimensionsForTheme === 'function') {
+            window.__lockChunkNoteDimensionsForTheme();
+        }
         const currentTheme = document.documentElement.getAttribute('data-theme');
         if (currentTheme === 'dark') {
             document.documentElement.removeAttribute('data-theme');
@@ -3754,7 +3757,6 @@
         '.controls',
         '.extra-controls',
         '.transcript-header',
-        '#transcript-container',
         '#helper-panel',
         '#style-editor-modal',
         '#chunk-style-modal',
@@ -3764,6 +3766,23 @@
         '.control-group',
         '.hotkey-box'
       ].join(', ');
+
+      function lockChunkNoteDimensions() {
+        Object.values(chunkNotesMap).forEach((note) => {
+          if (!note || !note.id) return;
+          const tag = getChunkNoteTagById(note.id);
+          if (tag) {
+            const rect = tag.getBoundingClientRect();
+            const w = Math.max(40, Math.round(rect.width));
+            const h = Math.max(18, Math.round(rect.height));
+            note.w = w;
+            note.h = h;
+          }
+          if (Number.isFinite(Number(note.w)) && Number.isFinite(Number(note.h))) {
+            note.autoSize = false;
+          }
+        });
+      }
       const buttonSelector = [
         'button',
         '.file-btn',
@@ -3847,6 +3866,7 @@
       });
 
       observer.observe(document.body, { childList: true, subtree: true });
+      window.__lockChunkNoteDimensionsForTheme = lockChunkNoteDimensions;
     })();
   
     // Init hold button label

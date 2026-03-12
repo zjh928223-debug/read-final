@@ -722,16 +722,16 @@
       flex: 1; 
       overflow-y: visible; 
       text-align: left;
-      background: var(--glass-card-bg);
-      backdrop-filter: var(--glass-blur-md);
-      -webkit-backdrop-filter: var(--glass-blur-md);
-      border-radius: 18px;
+      background: transparent;
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+      border-radius: 0;
       box-shadow: none;
       width: 100%;
       margin-bottom: 50px; 
       position: relative;
       isolation: isolate;
-      overflow: hidden;
+      overflow: visible;
     }
     #transcript-container::before {
       display: none;
