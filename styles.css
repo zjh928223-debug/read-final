@@ -1091,6 +1091,7 @@
     }
     .chunk-note-tag.image-mode .chunk-note-text {
         opacity: 0;
+        visibility: hidden;
         pointer-events: none;
     }
     .chunk-note-tag:not(.image-mode) .chunk-note-text,

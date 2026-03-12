@@ -1087,16 +1087,16 @@
     }
 
     function fitChunkNoteCanvasLayout(ctx, text, maxWidth, maxHeight, maxFontSize) {
-        const minFs = 7;
+        const minFs = 10;
         const maxFs = Math.max(minFs, Math.min(52, Math.round(maxFontSize || 16)));
         let lo = minFs;
         let hi = maxFs;
-        let best = { fs: minFs, lines: [String(text || '')], lineHeight: Math.max(9, Math.round(minFs * 1.22)) };
+        let best = { fs: minFs, lines: [String(text || '')], lineHeight: Math.max(12, Math.round(minFs * 1.24)) };
 
         for (let i = 0; i < 14; i++) {
             const mid = (lo + hi) / 2;
             const fs = Math.max(minFs, Math.floor(mid));
-            const lineHeight = Math.max(9, Math.round(fs * 1.22));
+            const lineHeight = Math.max(12, Math.round(fs * 1.24));
             ctx.font = `${fs}px ${getChunkNoteMeasureFont()}`;
             const lines = wrapChunkNoteTextForCanvas(ctx, text, maxWidth);
             const totalH = lines.length * lineHeight;
@@ -1109,6 +1109,22 @@
             }
         }
         return best;
+    }
+
+    function truncateCanvasLine(ctx, text, maxWidth) {
+        const src = String(text || '');
+        if (!src) return '';
+        if (ctx.measureText(src).width <= maxWidth) return src;
+        const ellipsis = '…';
+        let lo = 0;
+        let hi = src.length;
+        while (lo < hi) {
+            const mid = Math.ceil((lo + hi) / 2);
+            const candidate = src.slice(0, mid) + ellipsis;
+            if (ctx.measureText(candidate).width <= maxWidth) lo = mid;
+            else hi = mid - 1;
+        }
+        return src.slice(0, Math.max(0, lo)) + ellipsis;
     }
 
     function renderChunkNoteImage(tag, note) {
@@ -1154,14 +1170,19 @@
         ctx.fillStyle = color;
         ctx.textBaseline = 'top';
         ctx.font = `500 ${layout.fs}px ${getChunkNoteMeasureFont()}`;
-        const drawLines = layout.lines;
+        const maxLines = Math.max(1, Math.floor(maxTextH / layout.lineHeight));
+        const drawLines = layout.lines.slice(0, maxLines);
+        const hasMore = layout.lines.length > maxLines;
+        if (hasMore && drawLines.length > 0) {
+            drawLines[drawLines.length - 1] = truncateCanvasLine(ctx, drawLines[drawLines.length - 1], maxTextW);
+        }
         const usedH = drawLines.length * layout.lineHeight;
         const startY = Math.max(padY, Math.floor((h - usedH) / 2));
         drawLines.forEach((ln, idx) => {
             ctx.fillText(ln, padX, startY + idx * layout.lineHeight, maxTextW);
         });
 
-        if (note) note.fontSize = layout.fs;
+        if (note) note.fontSize = Math.max(10, layout.fs);
         imgEl.src = canvas.toDataURL('image/png');
         tag.classList.add('image-mode');
     }
