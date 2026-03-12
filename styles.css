@@ -1083,8 +1083,6 @@
         z-index: 0;
         opacity: 0;
         transition: none;
-        image-rendering: -webkit-optimize-contrast;
-        image-rendering: crisp-edges;
     }
     .chunk-note-tag.image-mode .chunk-note-image {
         opacity: 1;
@@ -1133,7 +1131,7 @@
     .chunk-note-tag.editing .chunk-note-drag-handle { display: inline-block; }
     .chunk-note-text {
         flex: 1;
-        line-height: 1.15;
+        line-height: 1.28;
         overflow: hidden;
         white-space: pre-wrap;
         word-break: break-word;

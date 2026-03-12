@@ -330,13 +330,89 @@
         return parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--chunk-note-size')) || 16;
     }
 
+    function getChunkNoteMinReadableFontSize() {
+        const base = getChunkNoteBaseFontSize();
+        return Math.max(12, Math.round(base * 0.75));
+    }
+
     function sanitizeChunkNoteFontSize(rawSize) {
         const base = getChunkNoteBaseFontSize();
         const n = Number(rawSize);
         if (!Number.isFinite(n)) return base;
-        const maxAllowed = Math.max(24, base * 2.2);
+        const maxAllowed = Math.max(22, base * 1.6);
         if (n < 1 || n > maxAllowed) return base;
         return n;
+    }
+
+    function getChunkNoteLayoutContext() {
+        if (!getChunkNoteLayoutContext.canvas) {
+            getChunkNoteLayoutContext.canvas = document.createElement('canvas');
+            getChunkNoteLayoutContext.ctx = getChunkNoteLayoutContext.canvas.getContext('2d');
+        }
+        return getChunkNoteLayoutContext.ctx;
+    }
+
+    function buildChunkNoteLayout(note, width, height) {
+        const text = String((note && note.note) || '').trim();
+        const w = Math.max(1, Math.round(Number(width) || 1));
+        const h = Math.max(1, Math.round(Number(height) || 1));
+        const padX = Math.max(3, Math.min(8, Math.round(w * 0.08)));
+        const padY = Math.max(2, Math.min(6, Math.round(h * 0.08)));
+        const maxTextW = Math.max(8, w - padX * 2);
+        const maxTextH = Math.max(8, h - padY * 2);
+        const preferredFs = sanitizeChunkNoteFontSize(note && note.fontSize);
+        const minFs = Math.min(getChunkNoteMinReadableFontSize(), preferredFs);
+        const ctx = getChunkNoteLayoutContext();
+        const makeLayout = (fontSize) => {
+            const fs = Math.max(1, Math.floor(fontSize));
+            const lineHeight = Math.max(12, Math.round(fs * 1.24));
+            ctx.font = `${fs}px ${getChunkNoteMeasureFont()}`;
+            const lines = wrapChunkNoteTextForCanvas(ctx, text, maxTextW);
+            const totalH = lines.length * lineHeight;
+            return { fontSize: fs, lineHeight, lines, fits: totalH <= maxTextH, totalH };
+        };
+        if (!text) {
+            return {
+                fontSize: preferredFs,
+                lineHeight: Math.max(12, Math.round(preferredFs * 1.24)),
+                lines: [''],
+                fits: true,
+                valid: true,
+                padX,
+                padY,
+                maxTextW,
+                maxTextH
+            };
+        }
+        let best = makeLayout(preferredFs);
+        if (!best.fits) {
+            let lo = minFs;
+            let hi = preferredFs;
+            let lastFit = null;
+            for (let i = 0; i < 14; i++) {
+                const mid = Math.floor((lo + hi) / 2);
+                const current = makeLayout(mid);
+                if (current.fits) {
+                    lastFit = current;
+                    lo = mid + 1;
+                } else {
+                    hi = mid - 1;
+                }
+            }
+            best = lastFit || makeLayout(minFs);
+        }
+        return {
+            ...best,
+            valid: best.fits,
+            padX,
+            padY,
+            maxTextW,
+            maxTextH
+        };
+    }
+
+    function canChunkNoteTextFitMinReadable(note, width, height) {
+        return buildChunkNoteLayout(note, width, height).valid;
     }
 
     function makeSelectionNoteBaseId(chunkRef, startGlobal, endGlobal) {
@@ -980,63 +1056,19 @@
         });
     }
 
-    function fitChunkNoteFontSize(text, availW, availH, maxIter = 14) {
-        if (!chunkNoteProbe) return 14;
-        const t = String(text || '').trim();
-        if (!t || availW < 10 || availH < 10) return 14;
-        chunkNoteProbe.style.width = `${availW}px`;
-        chunkNoteProbe.style.fontFamily = getChunkNoteMeasureFont();
-        chunkNoteProbe.style.lineHeight = '1.4';
-        chunkNoteProbe.textContent = t;
-        let lo = 1;
-        let hi = 60;
-        const loops = Math.max(4, Math.min(20, Number(maxIter) || 14));
-        for (let i = 0; i < loops; i++) {
-            const mid = (lo + hi) / 2;
-            chunkNoteProbe.style.fontSize = `${mid}px`;
-            if (chunkNoteProbe.offsetHeight <= availH) lo = mid;
-            else hi = mid;
-        }
-        return Math.floor(lo);
-    }
-
     function applyChunkNoteTextStyle(textEl, note, options = {}) {
         if (!textEl) return;
         const tag = textEl.closest('.chunk-note-tag');
         const color = (note && note.color) || getComputedStyle(document.documentElement).getPropertyValue('--chunk-note-color').trim() || '#4b5563';
         textEl.style.color = color;
         if (!tag) return;
-        const baseFs = getChunkNoteBaseFontSize();
-        const minReadableFs = 8;
-        const padW = 16;
-        const padH = 10;
-        const availW = Math.max(24, tag.offsetWidth - padW);
-        const availH = Math.max(16, tag.offsetHeight - padH);
-        const shouldRefit = !!(options && options.forceFit);
-        const maxAdaptiveFs = Math.max(
-            baseFs,
-            Math.min(72, Math.floor(Math.min(availW / 2.0, availH * 0.9)))
+        const layout = buildChunkNoteLayout(
+            note || { note: textEl.textContent || '' },
+            tag.offsetWidth || parseFloat(tag.style.width) || 0,
+            tag.offsetHeight || parseFloat(tag.style.height) || 0
         );
-        let fs = Math.max(minReadableFs, Math.min(maxAdaptiveFs, sanitizeChunkNoteFontSize(note && note.fontSize)));
-        const fitIterations = (options && options.fastFit) ? 8 : 14;
-        const fitted = fitChunkNoteFontSize(note && note.note ? note.note : textEl.textContent, availW, availH, fitIterations);
-        if (shouldRefit) {
-            fs = Math.max(minReadableFs, Math.min(maxAdaptiveFs, fitted));
-        } else {
-            textEl.style.fontSize = `${fs}px`;
-            if (textEl.scrollHeight > textEl.clientHeight + 1 || textEl.scrollWidth > textEl.clientWidth + 1) {
-                fs = Math.max(minReadableFs, Math.min(fs, fitted));
-            }
-        }
-        textEl.style.fontSize = `${fs}px`;
-        // Final guard: ensure content always fits visible capsule area.
-        let guard = 0;
-        while ((textEl.scrollHeight > textEl.clientHeight + 1 || textEl.scrollWidth > textEl.clientWidth + 1) && fs > minReadableFs && guard < 14) {
-            fs -= 1;
-            textEl.style.fontSize = `${fs}px`;
-            guard += 1;
-        }
-        if (note) note.fontSize = fs;
+        textEl.style.fontSize = `${layout.fontSize}px`;
+        textEl.style.lineHeight = `${layout.lineHeight}px`;
     }
 
     function getChunkNoteWrapTokens(text) {
@@ -1086,31 +1118,6 @@
         return lines.length ? lines : [''];
     }
 
-    function fitChunkNoteCanvasLayout(ctx, text, maxWidth, maxHeight, maxFontSize) {
-        const minFs = 10;
-        const maxFs = Math.max(minFs, Math.min(52, Math.round(maxFontSize || 16)));
-        let lo = minFs;
-        let hi = maxFs;
-        let best = { fs: minFs, lines: [String(text || '')], lineHeight: Math.max(12, Math.round(minFs * 1.24)) };
-
-        for (let i = 0; i < 14; i++) {
-            const mid = (lo + hi) / 2;
-            const fs = Math.max(minFs, Math.floor(mid));
-            const lineHeight = Math.max(12, Math.round(fs * 1.24));
-            ctx.font = `${fs}px ${getChunkNoteMeasureFont()}`;
-            const lines = wrapChunkNoteTextForCanvas(ctx, text, maxWidth);
-            const totalH = lines.length * lineHeight;
-            const fits = totalH <= maxHeight;
-            if (fits) {
-                best = { fs, lines, lineHeight };
-                lo = mid;
-            } else {
-                hi = mid;
-            }
-        }
-        return best;
-    }
-
     function truncateCanvasLine(ctx, text, maxWidth) {
         const src = String(text || '');
         if (!src) return '';
@@ -1155,36 +1162,23 @@
         ctx.scale(dpr, dpr);
         ctx.clearRect(0, 0, w, h);
 
-        const baseFs = getChunkNoteBaseFontSize();
-        const textLen = Math.max(1, Array.from(text).length);
-        const shortTextCap = textLen <= 4
-            ? baseFs * 1.8
-            : (textLen <= 8 ? baseFs * 2.25 : 52);
-        const sizeByBox = Math.floor(Math.min(w * 0.42, h * 0.72));
-        const maxFs = Math.max(baseFs, Math.min(52, sizeByBox, Math.round(shortTextCap)));
         const color = (note && note.color) || getComputedStyle(document.documentElement).getPropertyValue('--chunk-note-color').trim() || '#4b5563';
-        const padX = Math.max(3, Math.min(8, Math.round(w * 0.08)));
-        const padY = Math.max(2, Math.min(6, Math.round(h * 0.08)));
-        const maxTextW = Math.max(8, w - padX * 2);
-        const maxTextH = Math.max(8, h - padY * 2);
-        const layout = fitChunkNoteCanvasLayout(ctx, text, maxTextW, maxTextH, maxFs);
+        const layout = buildChunkNoteLayout(note || { note: text }, w, h);
 
         ctx.fillStyle = color;
         ctx.textBaseline = 'top';
-        ctx.font = `500 ${layout.fs}px ${getChunkNoteMeasureFont()}`;
-        const maxLines = Math.max(1, Math.floor(maxTextH / layout.lineHeight));
+        ctx.font = `500 ${layout.fontSize}px ${getChunkNoteMeasureFont()}`;
+        const maxLines = Math.max(1, Math.floor(layout.maxTextH / layout.lineHeight));
         const drawLines = layout.lines.slice(0, maxLines);
         const hasMore = layout.lines.length > maxLines;
         if (hasMore && drawLines.length > 0) {
-            drawLines[drawLines.length - 1] = truncateCanvasLine(ctx, drawLines[drawLines.length - 1], maxTextW);
+            drawLines[drawLines.length - 1] = truncateCanvasLine(ctx, drawLines[drawLines.length - 1], layout.maxTextW);
         }
         const usedH = drawLines.length * layout.lineHeight;
-        const startY = Math.max(padY, Math.floor((h - usedH) / 2));
+        const startY = Math.max(layout.padY, Math.floor((h - usedH) / 2));
         drawLines.forEach((ln, idx) => {
-            ctx.fillText(ln, padX, startY + idx * layout.lineHeight, maxTextW);
+            ctx.fillText(ln, layout.padX, startY + idx * layout.lineHeight, layout.maxTextW);
         });
-
-        if (note) note.fontSize = Math.max(10, layout.fs);
         imgEl.src = canvas.toDataURL('image/png');
         tag.classList.add('image-mode');
     }
@@ -1275,26 +1269,36 @@
             const sw = rect.width;
             const sh = rect.height;
             const baseLayout = getChunkNoteLayoutBase();
-            const minW = Math.max(44, baseLayout.minW || 40);
-            const minH = Math.max(20, baseLayout.minH || 18);
-            let lastW = sw;
-            let lastH = sh;
+            const baseMinW = Math.max(44, baseLayout.minW || 40);
+            const baseMinH = Math.max(20, baseLayout.minH || 18);
+            let lastValidW = sw;
+            let lastValidH = sh;
+            let pendingW = sw;
+            let pendingH = sh;
             let rafId = 0;
+            const wasImageMode = tag.classList.contains('image-mode');
+            if (wasImageMode) tag.classList.remove('image-mode');
             const paintResize = () => {
                 rafId = 0;
-                tag.style.width = `${lastW}px`;
-                tag.style.height = `${lastH}px`;
+                const candidateW = Math.max(baseMinW, pendingW);
+                const candidateH = Math.max(baseMinH, pendingH);
+                const fits = canChunkNoteTextFitMinReadable(note, candidateW, candidateH);
+                if (fits) {
+                    lastValidW = candidateW;
+                    lastValidH = candidateH;
+                }
+                tag.style.width = `${lastValidW}px`;
+                tag.style.height = `${lastValidH}px`;
                 updateChunkNoteTagCompactState(tag);
                 const textEl = tag.querySelector('.chunk-note-text');
-                if (textEl && !tag.classList.contains('image-mode') && !tag.classList.contains('editing')) {
+                if (textEl && !tag.classList.contains('editing')) {
                     applyChunkNoteTextStyle(textEl, note, { forceFit: true, fastFit: true });
                 }
-                if (!tag.classList.contains('editing')) renderChunkNoteImage(tag, note);
                 scheduleChunkNoteConnectorRedraw();
             };
             const move = (ev) => {
-                lastW = Math.max(minW, sw + ev.clientX - sx);
-                lastH = Math.max(minH, sh + ev.clientY - sy);
+                pendingW = Math.max(baseMinW, sw + ev.clientX - sx);
+                pendingH = Math.max(baseMinH, sh + ev.clientY - sy);
                 if (!rafId) rafId = requestAnimationFrame(paintResize);
             };
             const up = () => {
@@ -1305,14 +1309,17 @@
                     cancelAnimationFrame(rafId);
                     rafId = 0;
                 }
-                note.w = Math.max(minW, lastW);
-                note.h = Math.max(minH, lastH);
+                note.w = Math.max(baseMinW, lastValidW);
+                note.h = Math.max(baseMinH, lastValidH);
                 note.autoSize = false;
                 tag.style.width = `${note.w}px`;
                 tag.style.height = `${note.h}px`;
                 const textEl = tag.querySelector('.chunk-note-text');
                 if (textEl && !tag.classList.contains('editing')) applyChunkNoteTextStyle(textEl, note, { forceFit: true });
-                if (!tag.classList.contains('editing')) renderChunkNoteImage(tag, note);
+                if (!tag.classList.contains('editing')) {
+                    if (wasImageMode) tag.classList.add('image-mode');
+                    renderChunkNoteImage(tag, note);
+                }
                 scheduleChunkNoteConnectorRedraw();
                 saveChunkNotesDebounced();
             };
@@ -1328,21 +1335,22 @@
         if (!textEl) return;
         tag.addEventListener('dblclick', (e) => {
             if (e.target.closest('.chunk-note-resize-handle')) return;
-            // Lock current capsule size before editing to prevent long text from stretching layout.
+            const originalText = String(note.note || '').trim();
+            // Preserve the current visual size; editing should not force a larger box.
             const rect = tag.getBoundingClientRect();
             if (!Number.isFinite(Number(note.w))) note.w = Math.max(40, Math.round(rect.width));
             if (!Number.isFinite(Number(note.h))) note.h = Math.max(18, Math.round(rect.height));
             const savedW = Math.max(40, Number(note.w) || Math.round(rect.width));
             const savedH = Math.max(18, Number(note.h) || Math.round(rect.height));
-            const editW = Math.max(savedW, 220);
-            const editH = Math.max(savedH, 96);
+            const editW = savedW;
+            const editH = savedH;
             tag.style.width = `${editW}px`;
             tag.style.height = `${editH}px`;
             updateChunkNoteTagCompactState(tag);
             tag.classList.add('editing');
             tag.classList.remove('image-mode');
             textEl.contentEditable = 'true';
-            textEl.style.fontSize = `${Math.max(16, parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--chunk-note-size')) || 16)}px`;
+            applyChunkNoteTextStyle(textEl, note, { forceFit: true, fastFit: true });
             textEl.focus();
             const range = document.createRange();
             range.selectNodeContents(textEl);
@@ -1362,12 +1370,16 @@
                         refreshChunkNoteForChunkRef(note.chunkRef);
                         textEl.contentEditable = 'false';
                         tag.classList.remove('editing');
+                        textEl.removeEventListener('input', onInput);
                         textEl.removeEventListener('blur', onBlur);
                         textEl.removeEventListener('keydown', onKeydown);
                         return;
                     }
-                    note.note = nextText;
-                    if (note.autoSize !== false) applyChunkNoteAutoSize(note);
+                    const textChanged = nextText !== originalText;
+                    if (textChanged) {
+                        note.note = nextText;
+                        if (note.autoSize !== false) applyChunkNoteAutoSize(note);
+                    }
                 }
                 textEl.contentEditable = 'false';
                 tag.classList.remove('editing');
@@ -1376,13 +1388,28 @@
                 tag.style.height = `${Math.max(18, Number(note.h) || savedH)}px`;
                 updateChunkNoteTagCompactState(tag);
                 textEl.scrollTop = 0;
-                textEl.style.fontSize = `${Math.max(12, getChunkNoteBaseFontSize())}px`;
+                applyChunkNoteTextStyle(textEl, note, { forceFit: true, fastFit: true });
                 renderChunkNoteImage(tag, note);
                 saveChunkNotesDebounced();
                 scheduleChunkNoteConnectorRedraw();
+                textEl.removeEventListener('input', onInput);
                 textEl.removeEventListener('blur', onBlur);
                 textEl.removeEventListener('keydown', onKeydown);
                 tag.__finishChunkNoteEdit = null;
+            };
+            const onInput = () => {
+                if (!tag.classList.contains('editing')) return;
+                const nextText = (textEl.textContent || '').trim();
+                if (note.autoSize !== false) {
+                    const { minW, minH } = getChunkNoteLayoutBase();
+                    const maxW = Math.max(minW, parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--chunk-note-width')) || 260);
+                    const box = measureChunkNoteTextBox(nextText, minW, minH, maxW);
+                    tag.style.width = `${box.width}px`;
+                    tag.style.height = `${box.height}px`;
+                    updateChunkNoteTagCompactState(tag);
+                }
+                applyChunkNoteTextStyle(textEl, { ...note, note: nextText || note.note });
+                scheduleChunkNoteConnectorRedraw();
             };
             const onBlur = () => finish(false);
             const onKeydown = (ev) => {
@@ -1394,6 +1421,7 @@
                     finish(true);
                 }
             };
+            textEl.addEventListener('input', onInput);
             textEl.addEventListener('blur', onBlur);
             textEl.addEventListener('keydown', onKeydown);
             tag.__finishChunkNoteEdit = finish;
@@ -1450,7 +1478,7 @@
         });
         (chunkNoteLayer || mainAppArea || document.body).appendChild(tag);
         if (source) syncChunkNoteTagToAnchor(note, tag);
-        if (textEl) applyChunkNoteTextStyle(textEl, note);
+        if (textEl) applyChunkNoteTextStyle(textEl, note, { forceFit: true });
         renderChunkNoteImage(tag, note);
     }
 
@@ -3811,6 +3839,7 @@
                 offsetY: Number.isFinite(Number(n.offsetY)) ? Number(n.offsetY) : undefined,
                 w: Number.isFinite(Number(n.w)) ? Number(n.w) : undefined,
                 h: Number.isFinite(Number(n.h)) ? Number(n.h) : undefined,
+                autoSize: n.autoSize !== false,
                 fontSize: sanitizeChunkNoteFontSize(n.fontSize),
                 color: (typeof n.color === 'string' && n.color.trim()) ? n.color.trim() : undefined,
                 updatedAt: Number.isFinite(Number(n.updatedAt)) ? Number(n.updatedAt) : Date.now()
