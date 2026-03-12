@@ -1012,20 +1012,27 @@
         const availW = Math.max(24, tag.offsetWidth - padW);
         const availH = Math.max(16, tag.offsetHeight - padH);
         const shouldRefit = !!(options && options.forceFit);
-        let fs = sanitizeChunkNoteFontSize(note && note.fontSize);
+        let fs = Math.min(baseFs, sanitizeChunkNoteFontSize(note && note.fontSize));
         const fitIterations = (options && options.fastFit) ? 8 : 14;
         const fitted = fitChunkNoteFontSize(note && note.note ? note.note : textEl.textContent, availW, availH, fitIterations);
         if (shouldRefit) {
-            // During resize we should scale text both down and up with capsule size.
-            fs = Math.max(1, fitted);
+            // Keep note text readable and prevent oversized text after aggressive resize.
+            fs = Math.max(1, Math.min(baseFs, fitted));
         } else {
             textEl.style.fontSize = `${fs}px`;
             if (textEl.scrollHeight > textEl.clientHeight + 1 || textEl.scrollWidth > textEl.clientWidth + 1) {
                 fs = Math.max(1, Math.min(fs, fitted));
             }
         }
-        if (note) note.fontSize = fs;
         textEl.style.fontSize = `${fs}px`;
+        // Final guard: ensure content always fits visible capsule area.
+        let guard = 0;
+        while ((textEl.scrollHeight > textEl.clientHeight + 1 || textEl.scrollWidth > textEl.clientWidth + 1) && fs > 1 && guard < 14) {
+            fs -= 1;
+            textEl.style.fontSize = `${fs}px`;
+            guard += 1;
+        }
+        if (note) note.fontSize = fs;
     }
 
     function updateChunkNoteTagCompactState(tag) {

@@ -1159,8 +1159,20 @@
         border-radius: 1px;
     }
     .chunk-note-tag:hover .chunk-note-resize-handle { opacity: 1; }
+    .chunk-note-tag.editing .chunk-note-resize-handle {
+        opacity: 1;
+        display: flex;
+    }
+    .chunk-note-tag.editing.compact .chunk-note-resize-handle {
+        display: flex;
+    }
     .chunk-note-tag.compact .chunk-note-resize-handle {
         display: none;
+    }
+    [data-theme="dark"] .chunk-note-resize-handle::after,
+    [data-theme="dark"] .chunk-note-modal-resize::after {
+        border-right-color: rgba(255,255,255,0.72);
+        border-bottom-color: rgba(255,255,255,0.72);
     }
     .chunk-note-delete-dialog {
         position: fixed;
