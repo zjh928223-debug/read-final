@@ -1007,27 +1007,28 @@
         textEl.style.color = color;
         if (!tag) return;
         const baseFs = getChunkNoteBaseFontSize();
+        const minReadableFs = 12;
         const padW = 16;
         const padH = 10;
         const availW = Math.max(24, tag.offsetWidth - padW);
         const availH = Math.max(16, tag.offsetHeight - padH);
         const shouldRefit = !!(options && options.forceFit);
-        let fs = Math.min(baseFs, sanitizeChunkNoteFontSize(note && note.fontSize));
+        let fs = Math.max(minReadableFs, Math.min(baseFs, sanitizeChunkNoteFontSize(note && note.fontSize)));
         const fitIterations = (options && options.fastFit) ? 8 : 14;
         const fitted = fitChunkNoteFontSize(note && note.note ? note.note : textEl.textContent, availW, availH, fitIterations);
         if (shouldRefit) {
             // Keep note text readable and prevent oversized text after aggressive resize.
-            fs = Math.max(1, Math.min(baseFs, fitted));
+            fs = Math.max(minReadableFs, Math.min(baseFs, fitted));
         } else {
             textEl.style.fontSize = `${fs}px`;
             if (textEl.scrollHeight > textEl.clientHeight + 1 || textEl.scrollWidth > textEl.clientWidth + 1) {
-                fs = Math.max(1, Math.min(fs, fitted));
+                fs = Math.max(minReadableFs, Math.min(fs, fitted));
             }
         }
         textEl.style.fontSize = `${fs}px`;
         // Final guard: ensure content always fits visible capsule area.
         let guard = 0;
-        while ((textEl.scrollHeight > textEl.clientHeight + 1 || textEl.scrollWidth > textEl.clientWidth + 1) && fs > 1 && guard < 14) {
+        while ((textEl.scrollHeight > textEl.clientHeight + 1 || textEl.scrollWidth > textEl.clientWidth + 1) && fs > minReadableFs && guard < 14) {
             fs -= 1;
             textEl.style.fontSize = `${fs}px`;
             guard += 1;
@@ -1120,8 +1121,9 @@
             const rect = tag.getBoundingClientRect();
             const sw = rect.width;
             const sh = rect.height;
-            const minW = 40;
-            const minH = 18;
+            const baseLayout = getChunkNoteLayoutBase();
+            const minW = Math.max(88, baseLayout.minW || 40);
+            const minH = Math.max(32, baseLayout.minH || 18);
             let lastW = sw;
             let lastH = sh;
             let rafId = 0;
