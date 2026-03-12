@@ -1043,33 +1043,54 @@
             const sl = parseFloat(tag.style.left) || 0;
             const st = parseFloat(tag.style.top) || 0;
             let dragging = false;
+            let lastDx = 0;
+            let lastDy = 0;
+            let rafId = 0;
+            const paintDrag = () => {
+                rafId = 0;
+                tag.style.transform = `translate3d(${lastDx}px, ${lastDy}px, 0)`;
+            };
             const move = (ev) => {
                 const dx = ev.clientX - sx;
                 const dy = ev.clientY - sy;
                 if (!dragging && Math.abs(dx) < 4 && Math.abs(dy) < 4) return;
                 dragging = true;
                 document.body.style.userSelect = 'none';
-                const nx = sl + dx;
-                const ny = st + dy;
-                tag.style.left = `${nx}px`;
-                tag.style.top = `${ny}px`;
-                updateChunkNoteTagCompactState(tag);
-                note.x = nx;
-                note.y = ny;
-                note.coordSpace = 'main';
-                const source = getChunkWordSpan(note);
-                if (source) {
-                    const sr = rectToMainAreaSpace(source.getBoundingClientRect());
-                    note.offsetX = nx - sr.left;
-                    note.offsetY = ny - sr.top;
-                }
-                scheduleChunkNoteConnectorRedraw();
+                tag.classList.add('dragging');
+                lastDx = dx;
+                lastDy = dy;
+                if (!rafId) rafId = requestAnimationFrame(paintDrag);
             };
             const up = () => {
                 document.body.style.userSelect = '';
                 document.removeEventListener('mousemove', move);
                 document.removeEventListener('mouseup', up);
-                if (dragging) saveChunkNotesDebounced();
+                if (rafId) {
+                    cancelAnimationFrame(rafId);
+                    rafId = 0;
+                }
+                if (dragging) {
+                    const nx = sl + lastDx;
+                    const ny = st + lastDy;
+                    tag.style.transform = '';
+                    tag.style.left = `${nx}px`;
+                    tag.style.top = `${ny}px`;
+                    tag.classList.remove('dragging');
+                    updateChunkNoteTagCompactState(tag);
+                    note.x = nx;
+                    note.y = ny;
+                    note.coordSpace = 'main';
+                    const source = getChunkWordSpan(note);
+                    if (source) {
+                        const sr = rectToMainAreaSpace(source.getBoundingClientRect());
+                        note.offsetX = nx - sr.left;
+                        note.offsetY = ny - sr.top;
+                    }
+                    scheduleChunkNoteConnectorRedraw();
+                    saveChunkNotesDebounced();
+                } else {
+                    tag.classList.remove('dragging');
+                }
             };
             document.addEventListener('mousemove', move);
             document.addEventListener('mouseup', up);
