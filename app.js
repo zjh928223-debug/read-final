@@ -3740,9 +3740,6 @@
         '#chunk-note-style-modal',
         '#app-toast',
         '#chunk-note-ctx-menu',
-        '.chunk-note-modal-wrap',
-        '.chunk-note-tag',
-        '.chunk-note-delete-dialog',
         '.control-group',
         '.hotkey-box'
       ].join(', ');

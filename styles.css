@@ -388,8 +388,8 @@
       -webkit-backdrop-filter: var(--glass-blur-md);
       box-shadow: inset 1px 1px 0 var(--glass-highlight), var(--glass-shadow-md);
       border-radius: var(--radius-lg);
-      position: sticky;
-      top: 8px;
+      position: relative;
+      top: auto;
       z-index: 100;
       padding: 10px 5px;
       transition: box-shadow var(--glass-duration-base) var(--glass-ease), background-color var(--glass-duration-base) var(--glass-ease);
@@ -717,7 +717,7 @@
     .color-input { width: 16px; height: 16px; border: none; border-radius: 50%; cursor: pointer; background: transparent; vertical-align: middle; }
 
     #transcript-container {
-      border: 1px solid var(--glass-border);
+      border: none;
       padding: 14px 10px;
       flex: 1; 
       overflow-y: visible; 
