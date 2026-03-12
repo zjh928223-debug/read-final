@@ -1112,6 +1112,14 @@
         line-height: 1;
         display: none;
     }
+    .chunk-note-tag.compact .chunk-note-drag-handle {
+        display: inline-block;
+        position: absolute;
+        left: 6px;
+        top: 4px;
+        opacity: 0.75;
+        z-index: 2;
+    }
     .chunk-note-tag.editing {
         align-items: flex-start;
     }
@@ -1203,7 +1211,15 @@
         display: flex;
     }
     .chunk-note-tag.compact .chunk-note-resize-handle {
-        display: none;
+        display: flex;
+        opacity: 0.9;
+        width: 24px;
+        height: 24px;
+        padding: 5px;
+        z-index: 2;
+    }
+    .chunk-note-tag.compact .chunk-note-text {
+        padding-left: 14px;
     }
     [data-theme="dark"] .chunk-note-resize-handle::after,
     [data-theme="dark"] .chunk-note-modal-resize::after {

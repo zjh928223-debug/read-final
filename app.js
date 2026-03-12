@@ -1178,6 +1178,7 @@
         tag.addEventListener('mousedown', (e) => {
             if (e.target.closest('.chunk-note-resize-handle')) return;
             if (tag.classList.contains('editing') && !e.target.closest('.chunk-note-drag-handle')) return;
+            if (tag.classList.contains('compact') && !e.target.closest('.chunk-note-drag-handle')) return;
             const sx = e.clientX;
             const sy = e.clientY;
             const sl = parseFloat(tag.style.left) || 0;
@@ -1263,10 +1264,10 @@
                 tag.style.height = `${lastH}px`;
                 updateChunkNoteTagCompactState(tag);
                 const textEl = tag.querySelector('.chunk-note-text');
-                if (textEl && !tag.classList.contains('image-mode')) {
+                if (textEl && !tag.classList.contains('image-mode') && !tag.classList.contains('editing')) {
                     applyChunkNoteTextStyle(textEl, note, { forceFit: true, fastFit: true });
                 }
-                renderChunkNoteImage(tag, note);
+                if (!tag.classList.contains('editing')) renderChunkNoteImage(tag, note);
                 scheduleChunkNoteConnectorRedraw();
             };
             const move = (ev) => {
@@ -1288,8 +1289,8 @@
                 tag.style.width = `${note.w}px`;
                 tag.style.height = `${note.h}px`;
                 const textEl = tag.querySelector('.chunk-note-text');
-                if (textEl) applyChunkNoteTextStyle(textEl, note, { forceFit: true });
-                renderChunkNoteImage(tag, note);
+                if (textEl && !tag.classList.contains('editing')) applyChunkNoteTextStyle(textEl, note, { forceFit: true });
+                if (!tag.classList.contains('editing')) renderChunkNoteImage(tag, note);
                 scheduleChunkNoteConnectorRedraw();
                 saveChunkNotesDebounced();
             };
