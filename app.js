@@ -1156,10 +1156,12 @@
         ctx.clearRect(0, 0, w, h);
 
         const baseFs = getChunkNoteBaseFontSize();
-        const maxFs = Math.max(
-            baseFs,
-            Math.min(84, Math.floor(Math.min(w * 0.5, h * 0.9)))
-        );
+        const textLen = Math.max(1, Array.from(text).length);
+        const shortTextCap = textLen <= 4
+            ? baseFs * 1.8
+            : (textLen <= 8 ? baseFs * 2.25 : 52);
+        const sizeByBox = Math.floor(Math.min(w * 0.42, h * 0.72));
+        const maxFs = Math.max(baseFs, Math.min(52, sizeByBox, Math.round(shortTextCap)));
         const color = (note && note.color) || getComputedStyle(document.documentElement).getPropertyValue('--chunk-note-color').trim() || '#4b5563';
         const padX = Math.max(3, Math.min(8, Math.round(w * 0.08)));
         const padY = Math.max(2, Math.min(6, Math.round(h * 0.08)));
@@ -1369,16 +1371,18 @@
                 }
                 textEl.contentEditable = 'false';
                 tag.classList.remove('editing');
+                tag.classList.add('image-mode');
                 tag.style.width = `${Math.max(40, Number(note.w) || savedW)}px`;
                 tag.style.height = `${Math.max(18, Number(note.h) || savedH)}px`;
                 updateChunkNoteTagCompactState(tag);
                 textEl.scrollTop = 0;
-                applyChunkNoteTextStyle(textEl, note, { forceFit: true });
+                textEl.style.fontSize = `${Math.max(12, getChunkNoteBaseFontSize())}px`;
                 renderChunkNoteImage(tag, note);
                 saveChunkNotesDebounced();
                 scheduleChunkNoteConnectorRedraw();
                 textEl.removeEventListener('blur', onBlur);
                 textEl.removeEventListener('keydown', onKeydown);
+                tag.__finishChunkNoteEdit = null;
             };
             const onBlur = () => finish(false);
             const onKeydown = (ev) => {
@@ -1392,6 +1396,7 @@
             };
             textEl.addEventListener('blur', onBlur);
             textEl.addEventListener('keydown', onKeydown);
+            tag.__finishChunkNoteEdit = finish;
         });
         if (dragHandle) {
             dragHandle.title = '拖拽';
@@ -3663,6 +3668,11 @@
         }
     });
     document.addEventListener('mousedown', (e) => {
+        document.querySelectorAll('.chunk-note-tag.editing').forEach((tag) => {
+            if (tag.contains(e.target)) return;
+            const finish = tag.__finishChunkNoteEdit;
+            if (typeof finish === 'function') finish(false);
+        });
         if (chunkNoteCtxMenu && chunkNoteCtxMenu.style.display === 'block') {
             if (!chunkNoteCtxMenu.contains(e.target)) closeChunkNoteContextMenu();
         }
@@ -3676,7 +3686,7 @@
         if (!chunkNoteModalEl) return;
         if (chunkNoteModalEl.contains(e.target)) return;
         saveChunkNoteFromModal();
-    });
+    }, true);
     window.addEventListener('resize', () => {
         if (!isChunkMode) return;
         scheduleChunkNoteLayoutRefresh();
