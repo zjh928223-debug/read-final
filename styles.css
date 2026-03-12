@@ -1061,6 +1061,36 @@
         user-select: none;
         will-change: transform, left, top;
     }
+    .chunk-note-image {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        border-radius: inherit;
+        pointer-events: none;
+        user-select: none;
+        z-index: 0;
+        opacity: 0;
+        transition: opacity .12s ease;
+    }
+    .chunk-note-tag.image-mode .chunk-note-image {
+        opacity: 1;
+    }
+    .chunk-note-tag.image-mode .chunk-note-text {
+        opacity: 0;
+        pointer-events: none;
+    }
+    .chunk-note-tag:not(.image-mode) .chunk-note-text,
+    .chunk-note-tag.editing .chunk-note-text {
+        opacity: 1;
+        pointer-events: auto;
+    }
+    .chunk-note-text,
+    .chunk-note-drag-handle,
+    .chunk-note-resize-handle {
+        position: relative;
+        z-index: 1;
+    }
     .chunk-note-tag.dragging {
         transition: none !important;
         backdrop-filter: blur(14px) saturate(1.3) brightness(1.02);

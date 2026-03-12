@@ -1036,6 +1036,76 @@
         if (note) note.fontSize = fs;
     }
 
+    function getChunkNoteWrapTokens(text) {
+        const t = String(text || '');
+        if (!t) return [];
+        // Use word tokens for spaced languages, char tokens for CJK-heavy text.
+        if (/\s/.test(t)) return t.split(/(\s+)/).filter(Boolean);
+        return Array.from(t);
+    }
+
+    function wrapChunkNoteTextForCanvas(ctx, text, maxWidth) {
+        const tokens = getChunkNoteWrapTokens(text);
+        if (!tokens.length) return [''];
+        const lines = [];
+        let line = '';
+        tokens.forEach((tk) => {
+            const candidate = line + tk;
+            if (!line || ctx.measureText(candidate).width <= maxWidth) {
+                line = candidate;
+                return;
+            }
+            lines.push(line);
+            line = tk.trimStart();
+        });
+        if (line) lines.push(line);
+        return lines.length ? lines : [''];
+    }
+
+    function renderChunkNoteImage(tag, note) {
+        if (!tag) return;
+        const imgEl = tag.querySelector('.chunk-note-image');
+        const textEl = tag.querySelector('.chunk-note-text');
+        if (!imgEl || !textEl) return;
+        const w = Math.max(1, Math.round(tag.clientWidth || parseFloat(tag.style.width) || 1));
+        const h = Math.max(1, Math.round(tag.clientHeight || parseFloat(tag.style.height) || 1));
+        const text = String((note && note.note) || textEl.textContent || '').trim();
+        if (!text) {
+            imgEl.removeAttribute('src');
+            tag.classList.remove('image-mode');
+            return;
+        }
+
+        const dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(w * dpr));
+        canvas.height = Math.max(1, Math.round(h * dpr));
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+        ctx.scale(dpr, dpr);
+        ctx.clearRect(0, 0, w, h);
+
+        const baseFs = getChunkNoteBaseFontSize();
+        const fs = Math.max(12, Math.min(baseFs, sanitizeChunkNoteFontSize(note && note.fontSize)));
+        const color = (note && note.color) || getComputedStyle(document.documentElement).getPropertyValue('--chunk-note-color').trim() || '#4b5563';
+        const padX = 8;
+        const padY = 4;
+        const lineHeight = Math.max(14, Math.round(fs * 1.28));
+        const maxTextW = Math.max(8, w - padX * 2);
+        const maxLines = Math.max(1, Math.floor((h - padY * 2) / lineHeight));
+
+        ctx.fillStyle = color;
+        ctx.textBaseline = 'top';
+        ctx.font = `${fs}px ${getChunkNoteMeasureFont()}`;
+        const lines = wrapChunkNoteTextForCanvas(ctx, text, maxTextW).slice(0, maxLines);
+        lines.forEach((ln, idx) => {
+            ctx.fillText(ln, padX, padY + idx * lineHeight, maxTextW);
+        });
+
+        imgEl.src = canvas.toDataURL('image/png');
+        tag.classList.add('image-mode');
+    }
+
     function updateChunkNoteTagCompactState(tag) {
         if (!tag) return;
         const w = tag.offsetWidth || parseFloat(tag.style.width) || 0;
@@ -1133,7 +1203,9 @@
                 tag.style.height = `${lastH}px`;
                 updateChunkNoteTagCompactState(tag);
                 const textEl = tag.querySelector('.chunk-note-text');
-                if (textEl) applyChunkNoteTextStyle(textEl, note, { forceFit: true, fastFit: true });
+                if (textEl && !tag.classList.contains('image-mode')) {
+                    applyChunkNoteTextStyle(textEl, note, { forceFit: true, fastFit: true });
+                }
                 scheduleChunkNoteConnectorRedraw();
             };
             const move = (ev) => {
@@ -1156,6 +1228,7 @@
                 tag.style.height = `${note.h}px`;
                 const textEl = tag.querySelector('.chunk-note-text');
                 if (textEl) applyChunkNoteTextStyle(textEl, note, { forceFit: true });
+                renderChunkNoteImage(tag, note);
                 scheduleChunkNoteConnectorRedraw();
                 saveChunkNotesDebounced();
             };
@@ -1183,6 +1256,7 @@
             tag.style.height = `${editH}px`;
             updateChunkNoteTagCompactState(tag);
             tag.classList.add('editing');
+            tag.classList.remove('image-mode');
             textEl.contentEditable = 'true';
             textEl.style.fontSize = `${Math.max(16, parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--chunk-note-size')) || 16)}px`;
             textEl.focus();
@@ -1218,6 +1292,7 @@
                 updateChunkNoteTagCompactState(tag);
                 textEl.scrollTop = 0;
                 applyChunkNoteTextStyle(textEl, note, { forceFit: true });
+                renderChunkNoteImage(tag, note);
                 saveChunkNotesDebounced();
                 scheduleChunkNoteConnectorRedraw();
                 textEl.removeEventListener('blur', onBlur);
@@ -1263,6 +1338,7 @@
         tag.style.height = `${Math.max(minH, Number(note.h) || minH)}px`;
         updateChunkNoteTagCompactState(tag);
         tag.innerHTML = `
+          <img class="chunk-note-image" alt="" aria-hidden="true" />
           <span class="chunk-note-drag-handle">&#x283F;</span>
           <span class="chunk-note-text"></span>
           <div class="chunk-note-resize-handle"></div>
@@ -1288,6 +1364,7 @@
         (chunkNoteLayer || mainAppArea || document.body).appendChild(tag);
         if (source) syncChunkNoteTagToAnchor(note, tag);
         if (textEl) applyChunkNoteTextStyle(textEl, note);
+        renderChunkNoteImage(tag, note);
     }
 
     function renderAllChunkNoteTags() {
