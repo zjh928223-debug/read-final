@@ -468,6 +468,17 @@
       background: rgba(226,232,242,0.52);
       box-shadow: inset 0 1px 2px rgba(0,0,0,0.18), 0 1px 3px rgba(0,0,0,0.12);
     }
+    .controls .file-btn {
+      background: color-mix(in srgb, var(--glass-button-bg) 78%, transparent);
+      box-shadow: inset 1px 1px 0 rgba(255,255,255,0.42), 0 1px 5px rgba(0,0,0,0.08);
+      backdrop-filter: blur(8px) saturate(1.15);
+      -webkit-backdrop-filter: blur(8px) saturate(1.15);
+    }
+    .controls .file-btn:hover {
+      background: color-mix(in srgb, var(--glass-panel-bg-strong) 78%, transparent);
+      box-shadow: inset 1px 1px 0 rgba(255,255,255,0.52), 0 2px 8px rgba(0,0,0,0.10);
+      transform: translateY(-0.5px);
+    }
     .file-btn.loaded { background-color: #e0f2f1; border-color: #26a69a; color: #00695c; font-weight: 500; }
     [data-theme="dark"] .file-btn.loaded { background-color: #004d40; border-color: #26a69a; color: #80cbc4; }
 
@@ -1113,12 +1124,7 @@
         display: none;
     }
     .chunk-note-tag.compact .chunk-note-drag-handle {
-        display: inline-block;
-        position: absolute;
-        left: 6px;
-        top: 4px;
-        opacity: 0.75;
-        z-index: 2;
+        display: none;
     }
     .chunk-note-tag.editing {
         align-items: flex-start;
@@ -1177,17 +1183,23 @@
     }
     .chunk-note-resize-handle {
         position: absolute;
-        right: 0;
-        bottom: 0;
-        width: 28px;
-        height: 28px;
+        right: -24px;
+        bottom: -24px;
+        width: 26px;
+        height: 26px;
         cursor: se-resize;
         opacity: 0;
         transition: opacity .2s;
         display: flex;
         align-items: flex-end;
         justify-content: flex-end;
-        padding: 7px;
+        padding: 6px;
+        border-radius: 999px;
+        background: rgba(255,255,255,0.82);
+        border: 1px solid rgba(0,0,0,0.12);
+        box-shadow: 0 3px 10px rgba(0,0,0,0.16);
+        z-index: 3;
+        pointer-events: none;
     }
     .chunk-note-resize-handle::after {
         content: '';
@@ -1198,33 +1210,32 @@
         border-bottom: 1.5px solid rgba(0,0,0,0.35);
         border-radius: 1px;
     }
-    .chunk-note-tag:hover .chunk-note-resize-handle { opacity: 1; }
+    .chunk-note-tag:hover .chunk-note-resize-handle {
+        opacity: 1;
+        pointer-events: auto;
+    }
     .chunk-note-tag.editing .chunk-note-resize-handle {
         opacity: 1;
         display: flex;
+        pointer-events: auto;
     }
     .chunk-note-tag.editing .chunk-note-image {
         display: none;
         opacity: 0 !important;
     }
-    .chunk-note-tag.editing.compact .chunk-note-resize-handle {
-        display: flex;
-    }
     .chunk-note-tag.compact .chunk-note-resize-handle {
         display: flex;
-        opacity: 0.9;
-        width: 24px;
-        height: 24px;
-        padding: 5px;
-        z-index: 2;
     }
-    .chunk-note-tag.compact .chunk-note-text {
-        padding-left: 14px;
-    }
+    .chunk-note-tag.compact .chunk-note-text { padding-left: 0; }
     [data-theme="dark"] .chunk-note-resize-handle::after,
     [data-theme="dark"] .chunk-note-modal-resize::after {
         border-right-color: rgba(255,255,255,0.72);
         border-bottom-color: rgba(255,255,255,0.72);
+    }
+    [data-theme="dark"] .chunk-note-resize-handle {
+        background: rgba(46,54,70,0.92);
+        border-color: rgba(255,255,255,0.18);
+        box-shadow: 0 4px 12px rgba(0,0,0,0.42);
     }
     [data-theme="dark"] .chunk-note-drag-handle,
     [data-theme="dark"] .chunk-note-modal-handle {

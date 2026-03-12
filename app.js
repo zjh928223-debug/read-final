@@ -1178,7 +1178,6 @@
         tag.addEventListener('mousedown', (e) => {
             if (e.target.closest('.chunk-note-resize-handle')) return;
             if (tag.classList.contains('editing') && !e.target.closest('.chunk-note-drag-handle')) return;
-            if (tag.classList.contains('compact') && !e.target.closest('.chunk-note-drag-handle')) return;
             const sx = e.clientX;
             const sy = e.clientY;
             const sl = parseFloat(tag.style.left) || 0;
