@@ -757,6 +757,17 @@
       line-height: 1.6;
     }
     .sentence-active { background-color: color-mix(in srgb, var(--sentence-highlight-bg) 72%, transparent); border-radius: 12px; }
+    #transcript-container,
+    .transcript-line,
+    .chunk-block,
+    .chunk-en,
+    .chunk-cn {
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+      box-shadow: none !important;
+      border: none;
+      background-image: none;
+    }
     
     .word-highlight {
       background-color: var(--word-highlight-bg);

@@ -980,7 +980,7 @@
         });
     }
 
-    function fitChunkNoteFontSize(text, availW, availH) {
+    function fitChunkNoteFontSize(text, availW, availH, maxIter = 14) {
         if (!chunkNoteProbe) return 14;
         const t = String(text || '').trim();
         if (!t || availW < 10 || availH < 10) return 14;
@@ -990,7 +990,8 @@
         chunkNoteProbe.textContent = t;
         let lo = 1;
         let hi = 60;
-        for (let i = 0; i < 14; i++) {
+        const loops = Math.max(4, Math.min(20, Number(maxIter) || 14));
+        for (let i = 0; i < loops; i++) {
             const mid = (lo + hi) / 2;
             chunkNoteProbe.style.fontSize = `${mid}px`;
             if (chunkNoteProbe.offsetHeight <= availH) lo = mid;
@@ -1012,7 +1013,8 @@
         const availH = Math.max(16, tag.offsetHeight - padH);
         const shouldRefit = !!(options && options.forceFit);
         let fs = sanitizeChunkNoteFontSize(note && note.fontSize);
-        const fitted = fitChunkNoteFontSize(note && note.note ? note.note : textEl.textContent, availW, availH);
+        const fitIterations = (options && options.fastFit) ? 8 : 14;
+        const fitted = fitChunkNoteFontSize(note && note.note ? note.note : textEl.textContent, availW, availH, fitIterations);
         if (shouldRefit) {
             // During resize we should scale text both down and up with capsule size.
             fs = Math.max(1, fitted);
@@ -1049,6 +1051,7 @@
             const paintDrag = () => {
                 rafId = 0;
                 tag.style.transform = `translate3d(${lastDx}px, ${lastDy}px, 0)`;
+                scheduleChunkNoteConnectorRedraw();
             };
             const move = (ev) => {
                 const dx = ev.clientX - sx;
@@ -1104,6 +1107,7 @@
         handle.addEventListener('mousedown', (e) => {
             e.preventDefault();
             e.stopPropagation();
+            document.body.style.userSelect = 'none';
             const sx = e.clientX;
             const sy = e.clientY;
             const rect = tag.getBoundingClientRect();
@@ -1111,22 +1115,39 @@
             const sh = rect.height;
             const minW = 40;
             const minH = 18;
-            const move = (ev) => {
-                const nw = Math.max(minW, sw + ev.clientX - sx);
-                const nh = Math.max(minH, sh + ev.clientY - sy);
-                tag.style.width = `${nw}px`;
-                tag.style.height = `${nh}px`;
+            let lastW = sw;
+            let lastH = sh;
+            let rafId = 0;
+            const paintResize = () => {
+                rafId = 0;
+                tag.style.width = `${lastW}px`;
+                tag.style.height = `${lastH}px`;
                 updateChunkNoteTagCompactState(tag);
-                note.w = nw;
-                note.h = nh;
+                const textEl = tag.querySelector('.chunk-note-text');
+                if (textEl) applyChunkNoteTextStyle(textEl, note, { forceFit: true, fastFit: true });
+                scheduleChunkNoteConnectorRedraw();
+            };
+            const move = (ev) => {
+                lastW = Math.max(minW, sw + ev.clientX - sx);
+                lastH = Math.max(minH, sh + ev.clientY - sy);
+                if (!rafId) rafId = requestAnimationFrame(paintResize);
+            };
+            const up = () => {
+                document.body.style.userSelect = '';
+                document.removeEventListener('mousemove', move);
+                document.removeEventListener('mouseup', up);
+                if (rafId) {
+                    cancelAnimationFrame(rafId);
+                    rafId = 0;
+                }
+                note.w = Math.max(minW, lastW);
+                note.h = Math.max(minH, lastH);
                 note.autoSize = false;
+                tag.style.width = `${note.w}px`;
+                tag.style.height = `${note.h}px`;
                 const textEl = tag.querySelector('.chunk-note-text');
                 if (textEl) applyChunkNoteTextStyle(textEl, note, { forceFit: true });
                 scheduleChunkNoteConnectorRedraw();
-            };
-            const up = () => {
-                document.removeEventListener('mousemove', move);
-                document.removeEventListener('mouseup', up);
                 saveChunkNotesDebounced();
             };
             document.addEventListener('mousemove', move);
