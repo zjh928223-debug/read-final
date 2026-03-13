@@ -21,6 +21,10 @@ All applied changes remain conservative and behavior-preserving.
 | Low | Repeated event file extraction pattern (`event.target.files[0]`) | `app.js:798-800`, `app.js:2658`, `app.js:2705`, `app.js:2751`, `app.js:2786`, `app.js:2814`, `app.js:4601`, `app.js:4660` | Added helper `getFirstFileFromEvent(event)` and reused it across import handlers in the import/restore/load-state subsystem. |
 | Low | Repeated current-audio filename base derivation for export names | `app.js:802-806`, `app.js:2682`, `app.js:4627` | Added helper `getCurrentAudioFilenameBase(fallback)` and reused it for sentence-note and chunk-note export filename generation. |
 | Low | Repeated current-audio context assignment logic | `app.js:808-812`, `app.js:2507`, `app.js:2510`, `app.js:2709` | Added helper `applyCurrentAudioMeta(meta)` and reused it in restore/audio-load flow to keep context-setting logic localized. |
+| Low | Data-layer section boundaries clarified for identity/storage/persistence groups | `app.js:251`, `app.js:287`, `app.js:639`, `app.js:805` | Kept helpers contiguous and labeled by responsibility (`Identity keys`, `Storage key helpers`, `Sentence notebook persistence lifecycle`, `Import/export/restore shared helpers`) for easier reasoning. |
+| Low | Repeated plain-object shape checks in persistence paths | `app.js:45`, `app.js:642`, `app.js:743`, `app.js:3815`, `app.js:3825` | Added helper `isPlainObjectRecord(value)` and reused it in sentence-note load/legacy/import validation paths. |
+| Low | Repeated sentence-note immediate persist pair | `app.js:749-752`, `app.js:771`, `app.js:787`, `app.js:807` | Added helper `persistSentenceNotebookNow()` and reused it in doc-switch/export/content-switch helper paths where calls were adjacent and unconditional. |
+| Low | Repeated sentence-note export docId fallback expression | `app.js:782`, `app.js:789` | Added helper `getCurrentSentenceDocIdForExport()` and reused it in sentence-note export snapshot build. |
 
 ## Deferred (should wait for product/UI decision)
 
@@ -38,3 +42,4 @@ All applied changes remain conservative and behavior-preserving.
 - No playback or selection behavior was changed.
 - This round stayed within one local subsystem: import/restore/load-state helper cleanup.
 - This round further organized the same subsystem with small helper extraction only (no event-model or runtime interaction changes).
+- This round also completed a conservative data/persistence/document-identity organization pass with helper-level changes only.

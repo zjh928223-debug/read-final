@@ -1,4 +1,4 @@
-    // === IndexedDB Setup ===
+    // === Storage primitives (IndexedDB) ===
     const DB_NAME = 'SeekPlayerDB';
     const DB_VERSION = 1;
     const STORE_NAME = 'files';
@@ -40,6 +40,10 @@
             };
             request.onerror = () => resolve(null);
         });
+    }
+
+    function isPlainObjectRecord(value) {
+        return !!value && typeof value === 'object' && !Array.isArray(value);
     }
 
     function safeParseLocalJSON(key, fallbackValue) {
@@ -244,7 +248,7 @@
         return input;
     }
 
-    // === Stable document/audio keys ===
+    // === Identity keys (audio/document/transcript) ===
     function buildAudioKey(meta) {
         const name = (meta && meta.name) ? meta.name : 'audio';
         const size = (meta && Number.isFinite(meta.size)) ? meta.size : 0;
@@ -280,7 +284,7 @@
         ].join('__');
     }
 
-    // === Persistent storage keys ===
+    // === Storage key helpers ===
     function getChunkNotesStorageKey() {
         return `chunkNotes::${currentAudioKey || 'default-audio'}`;
     }
@@ -635,7 +639,7 @@
     // === Sentence notebook persistence lifecycle ===
     async function loadSentenceNotesForCurrentAudio() {
         const data = await loadFromDB(getSentenceNotesStorageKey());
-        if (data && typeof data === 'object' && !Array.isArray(data)) {
+        if (isPlainObjectRecord(data)) {
             allSentenceNotesByDoc = Object.fromEntries(
                 Object.entries(data).map(([docId, notes]) => [
                     String(docId),
@@ -736,10 +740,15 @@
     function ensureLegacySentenceNotesForDoc(docId) {
         if (!docId || allSentenceNotesByDoc[docId]) return;
         return loadFromDB(getLegacySentenceNotesStorageKey()).then((legacy) => {
-            if (legacy && typeof legacy === 'object' && !Array.isArray(legacy)) {
+            if (isPlainObjectRecord(legacy)) {
                 allSentenceNotesByDoc[docId] = normalizeSentenceNotesScope(legacy);
             }
         });
+    }
+
+    function persistSentenceNotebookNow() {
+        persistSelectedSentenceNote();
+        persistSentenceNotesForCurrentDoc();
     }
 
     function persistSentenceNotesForCurrentDoc() {
@@ -759,8 +768,7 @@
     }
 
     async function switchSentenceNotesDoc(transcriptSource = null) {
-        persistSelectedSentenceNote();
-        persistSentenceNotesForCurrentDoc();
+        persistSentenceNotebookNow();
         currentDocId = buildCurrentSentenceDocId(transcriptSource);
         await ensureLegacySentenceNotesForDoc(currentDocId);
         sentenceNotesMap = normalizeSentenceNotesScope(allSentenceNotesByDoc[currentDocId] || {});
@@ -771,11 +779,14 @@
         renderNotePreviewSidebar();
     }
 
+    function getCurrentSentenceDocIdForExport() {
+        return currentDocId || buildCurrentSentenceDocId();
+    }
+
     function buildSentenceNotesExportSnapshot() {
-        persistSelectedSentenceNote();
-        persistSentenceNotesForCurrentDoc();
+        persistSentenceNotebookNow();
         return {
-            docId: currentDocId || buildCurrentSentenceDocId(),
+            docId: getCurrentSentenceDocIdForExport(),
             exportedAt: Date.now(),
             notes: normalizeSentenceNotesScope(sentenceNotesMap)
         };
@@ -793,8 +804,7 @@
 
     // === Import / export / restore shared helpers ===
     function persistSentenceNotebookBeforeContentSwitch() {
-        persistSelectedSentenceNote();
-        persistSentenceNotesForCurrentDoc();
+        persistSentenceNotebookNow();
     }
 
     function getFirstFileFromEvent(event) {
@@ -3802,7 +3812,7 @@
     }
 
     function applyImportedSentenceNotesSnapshot(data) {
-        if (!data || typeof data !== 'object' || Array.isArray(data)) {
+        if (!isPlainObjectRecord(data)) {
             throw new Error('invalid sentence notebook json');
         }
         const importDocId = String(data.docId || '');
@@ -3812,7 +3822,7 @@
         if (importDocId !== currentDocId) {
             throw new Error('docId mismatch');
         }
-        if (!data.notes || typeof data.notes !== 'object' || Array.isArray(data.notes)) {
+        if (!isPlainObjectRecord(data.notes)) {
             throw new Error('missing notes payload');
         }
         sentenceNotesMap = normalizeSentenceNotesScope(data.notes);
