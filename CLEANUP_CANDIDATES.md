@@ -25,6 +25,7 @@ All applied changes remain conservative and behavior-preserving.
 | Low | Repeated plain-object shape checks in persistence paths | `app.js:45`, `app.js:642`, `app.js:743`, `app.js:3815`, `app.js:3825` | Added helper `isPlainObjectRecord(value)` and reused it in sentence-note load/legacy/import validation paths. |
 | Low | Repeated sentence-note immediate persist pair | `app.js:749-752`, `app.js:771`, `app.js:787`, `app.js:807` | Added helper `persistSentenceNotebookNow()` and reused it in doc-switch/export/content-switch helper paths where calls were adjacent and unconditional. |
 | Low | Repeated sentence-note export docId fallback expression | `app.js:782`, `app.js:789` | Added helper `getCurrentSentenceDocIdForExport()` and reused it in sentence-note export snapshot build. |
+| Low | `app.js` reading-order and section scanability | `app.js:1-6`, `app.js:81`, `app.js:312`, `app.js:2110`, `app.js:2473`, `app.js:2718`, `app.js:2858-2859`, `app.js:3108`, `app.js:3167`, `app.js:4203` | Performed comment-only organization pass: added read-order map and relabeled major section headers to make utility/data/persistence/import/render/input boundaries easier to scan. No logic moved or changed. |
 
 ## Deferred (should wait for product/UI decision)
 
@@ -43,3 +44,4 @@ All applied changes remain conservative and behavior-preserving.
 - This round stayed within one local subsystem: import/restore/load-state helper cleanup.
 - This round further organized the same subsystem with small helper extraction only (no event-model or runtime interaction changes).
 - This round also completed a conservative data/persistence/document-identity organization pass with helper-level changes only.
+- This round also included a comment-only app.js reading-order cleanup pass (no helper extraction, no behavior change).

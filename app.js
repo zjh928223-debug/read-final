@@ -1,3 +1,9 @@
+    // === Read-order map ===
+    // 1) Data layer: validation, identity, storage keys, persistence helpers
+    // 2) UI layer: DOM bindings, runtime state, startup wiring
+    // 3) Feature layer: import handlers, matching, rendering, interactions
+    // 4) Input layer: keyboard/mouse/global listeners (kept behavior-intact)
+
     // === Storage primitives (IndexedDB) ===
     const DB_NAME = 'SeekPlayerDB';
     const DB_VERSION = 1;
@@ -76,6 +82,7 @@
         showToast(`Error [${code}]${suffix}`, 'error', 3800);
     }
 
+    // === Validation/parsing utilities ===
     function isFiniteNum(v) {
         return typeof v === 'number' && Number.isFinite(v);
     }
@@ -307,6 +314,7 @@
         return `${audioScope}::${transcriptScope}`;
     }
 
+    // === Chunk-note data/layout utilities ===
     function findNearestChunkWord(enDiv, clientX, clientY) {
         if (!enDiv) return null;
         const spans = Array.from(enDiv.querySelectorAll('span[id^="word-"]'));
@@ -2101,7 +2109,7 @@
         document.documentElement.style.setProperty('--chunk-note-arrow-size-effective', `${effective}px`);
     }
 
-    // === DOM bindings ===
+    // === UI layer entrypoint: DOM bindings ===
     const audioPlayer = document.getElementById('audio-player');
     const transcriptContainer = document.getElementById('transcript-container');
     const toggleFollowBtn = document.getElementById('toggle-follow');
@@ -2464,7 +2472,7 @@
         scheduleChunkNoteConnectorRedraw();
     }
 
-    // === Init Flow ===
+    // === Startup restore/init flow ===
     initDB().then(async () => {
         // [关键修正] 先加载状态，再恢复 Session (渲染)
         // Restore Manual States FIRST
@@ -2709,7 +2717,7 @@
     initNotePreviewResize();
     renderNotePreviewSidebar();
 
-    // === File handlers ===
+    // === Import handlers (audio/transcript/notes/visual/chunk/marks) ===
     
     // Audio
     audioFileInput.addEventListener('change', e => { 
@@ -2849,9 +2857,8 @@
         });
     });
 
-    // === 核心修改：处理新旧两种格式的切分数据 ===
-// === 核心修改：内容感知智能对齐 (Content-Aware Alignment) ===
-// === 核心修改：双端锚定智能对齐 (Double-Ended Smart Alignment) ===
+    // === AI chunk alignment/matching pipeline ===
+    // 保留现有策略：新旧格式兼容 + 内容感知 + 双端锚定
     
     function processChunkData(data) {
         if (!segments || segments.length === 0) {
@@ -3098,7 +3105,7 @@
         toggleChunkBtn.innerText = hasAiChunkData ? "AI切分(已就绪)" : "AI切分";
         if (isChunkMode) renderChunkMode();
     }
-    // === Context Matching Logic ===
+    // === Transcript/chunk context matching logic ===
     function rebuildVocabMatching() {
         vocabMatchMap.clear();
         if (!segments.length || !globalVocab.length) return;
@@ -3157,7 +3164,7 @@
         });
     }
 
-    // === Rendering ===
+    // === Main transcript/chunk rendering ===
     
     // 1. Normal Mode Render
     function renderTranscript() {
@@ -4193,7 +4200,7 @@
              return; 
         }
 
-        // === Original Logic ===
+        // === Playback navigation logic (kept intact) ===
         if (wordIndex !== -1) {
             currentWordIndex = wordIndex;
         }
