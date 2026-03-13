@@ -654,6 +654,7 @@
         persistSentenceNotesForCurrentDoc();
     }
 
+    // Sentence notebook: data normalization + doc-scoped persistence
     function makeLegacySentenceNoteItemId(sentenceId, updatedAt = 0) {
         return `legacy_${String(sentenceId || 'sentence')}_${Number(updatedAt || 0).toString(36)}`;
     }
@@ -790,9 +791,26 @@
         document.body.removeChild(a);
     }
 
+    // === Import / export / restore shared helpers ===
     function persistSentenceNotebookBeforeContentSwitch() {
         persistSelectedSentenceNote();
         persistSentenceNotesForCurrentDoc();
+    }
+
+    function getFirstFileFromEvent(event) {
+        return event && event.target && event.target.files ? event.target.files[0] : null;
+    }
+
+    function getCurrentAudioFilenameBase(fallback = 'audio') {
+        return (currentAudioMeta && currentAudioMeta.name)
+            ? currentAudioMeta.name.replace(/\.[^.]+$/, '')
+            : fallback;
+    }
+
+    function applyCurrentAudioMeta(meta) {
+        currentAudioMeta = meta;
+        currentAudioKey = buildAudioKey(meta);
+        chunkNoteDraftRestoreDone = false;
     }
 
     function markFileLoaded(labelEl, text = '已加载') {
@@ -2502,13 +2520,9 @@
         }
         const audioMeta = await loadFromDB('audioMeta');
         if (audioMeta && typeof audioMeta === 'object') {
-            currentAudioMeta = audioMeta;
-            currentAudioKey = buildAudioKey(audioMeta);
-            chunkNoteDraftRestoreDone = false;
+            applyCurrentAudioMeta(audioMeta);
         } else if (audioBlob) {
-            currentAudioMeta = { name: audioBlob.name || 'audio', size: audioBlob.size || 0, lastModified: audioBlob.lastModified || 0, type: audioBlob.type || '' };
-            currentAudioKey = buildAudioKey(currentAudioMeta);
-            chunkNoteDraftRestoreDone = false;
+            applyCurrentAudioMeta({ name: audioBlob.name || 'audio', size: audioBlob.size || 0, lastModified: audioBlob.lastModified || 0, type: audioBlob.type || '' });
         }
         await loadChunkNotesForCurrentAudio();
         await loadSentenceNotesForCurrentAudio();
@@ -2644,7 +2658,7 @@
     if (importSentenceNotesBtn && importSentenceNotesInput) {
         importSentenceNotesBtn.addEventListener('click', () => importSentenceNotesInput.click());
         importSentenceNotesInput.addEventListener('change', e => {
-            const file = e.target.files && e.target.files[0];
+            const file = getFirstFileFromEvent(e);
             if (!file) return;
             readFileAsText(file, (rawText) => {
                 try {
@@ -2665,7 +2679,7 @@
     if (exportSentenceNotesBtn) {
         exportSentenceNotesBtn.addEventListener('click', () => {
             const snapshot = buildSentenceNotesExportSnapshot();
-            const filenameBase = (currentAudioMeta && currentAudioMeta.name) ? currentAudioMeta.name.replace(/\.[^.]+$/, '') : 'document';
+            const filenameBase = getCurrentAudioFilenameBase('document');
             triggerSentenceNotesDownload(snapshot, `${filenameBase}_sentence_notebook.json`);
             showToast('句侧栏笔记已导出', 'success');
         });
@@ -2689,17 +2703,15 @@
     
     // Audio
     audioFileInput.addEventListener('change', e => { 
-        const file = e.target.files[0];
+        const file = getFirstFileFromEvent(e);
         if(!file) return;
         persistSentenceNotebookBeforeContentSwitch();
         saveToDB('audio', file);
-        currentAudioMeta = { name: file.name || 'audio', size: file.size || 0, lastModified: file.lastModified || 0, type: file.type || '' };
-        currentAudioKey = buildAudioKey(currentAudioMeta);
+        applyCurrentAudioMeta({ name: file.name || 'audio', size: file.size || 0, lastModified: file.lastModified || 0, type: file.type || '' });
         chunkNotesFileHandle = null;
         chunkNotesFileHandleAudioKey = '';
         chunkNotesFileName = '';
         closeChunkNoteExportDialog();
-        chunkNoteDraftRestoreDone = false;
         saveToDB('audioMeta', currentAudioMeta);
         Promise.all([loadChunkNotesForCurrentAudio(), loadSentenceNotesForCurrentAudio()]).then(async () => {
             await switchSentenceNotesDoc();
@@ -2712,7 +2724,7 @@
 
     // Transcript
     transcriptFileInput.addEventListener('change', event => {
-      const file = event.target.files[0];
+      const file = getFirstFileFromEvent(event);
       if(!file) return;
       readFileAsText(file, async (rawText) => {
         try {
@@ -2756,7 +2768,7 @@
 
     // Notes
     notesFileInput.addEventListener('change', event => {
-      const file = event.target.files[0];
+      const file = getFirstFileFromEvent(event);
       if(!file) return;
       if(segments.length === 0) { showError('NOTES_PRECONDITION', 'Please load transcript first'); return; }
       readFileAsText(file, (text) => {
@@ -2789,7 +2801,7 @@
 
     // Visual
     visualFileInput.addEventListener('change', event => {
-      const file = event.target.files[0];
+      const file = getFirstFileFromEvent(event);
       if(!file) return;
       readFileAsText(file, (rawText) => {
         try {
@@ -2815,7 +2827,7 @@
 
     // Chunk File
     chunkFileInput.addEventListener('change', event => {
-        const file = event.target.files[0];
+        const file = getFirstFileFromEvent(event);
         if(!file) return;
         readFileAsText(file, (rawText) => {
             try {
@@ -4602,7 +4614,7 @@
     if (importChunkNotesBtn && importChunkNotesInput) {
         importChunkNotesBtn.addEventListener('click', () => importChunkNotesInput.click());
         importChunkNotesInput.addEventListener('change', e => {
-            const f = e.target.files[0];
+            const f = getFirstFileFromEvent(e);
             if (!f) return;
             readFileAsText(f, (rawText) => {
                 try {
@@ -4626,7 +4638,7 @@
     if (exportChunkNotesBtn) {
         exportChunkNotesBtn.addEventListener('click', async () => {
             const snapshot = buildChunkNotesSnapshot();
-            const filenameBase = (currentAudioMeta && currentAudioMeta.name) ? currentAudioMeta.name.replace(/\.[^.]+$/, '') : 'audio';
+            const filenameBase = getCurrentAudioFilenameBase('audio');
             const suggestedName = `${filenameBase}_chunk_notes.json`;
             const sameAudioHandle = !!chunkNotesFileHandle && (chunkNotesFileHandleAudioKey === (currentAudioKey || 'default-audio'));
             try {
@@ -4660,7 +4672,7 @@
     importMarksBtn.addEventListener('click', () => importMarksInput.click());
     
     importMarksInput.addEventListener('change', e => {
-        const f = e.target.files[0];
+        const f = getFirstFileFromEvent(e);
         if(!f) return;
         readFileAsText(f, (rawText) => {
             try {

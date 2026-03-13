@@ -18,6 +18,9 @@ All applied changes remain conservative and behavior-preserving.
 | Low | Repeated input-target guard checks | `app.js:804-807`, `app.js:4360`, `app.js:4408`, `app.js:4445` | Added helper `isInputLikeTarget(target)` and reused it in keydown/keyup/delete-guard branches. |
 | Low | Repeated note-preview empty-state block | `app.js:3708-3714`, `app.js:3672`, `app.js:3680` | Added helper `showNotePreviewEmptyState(message)` to centralize identical empty-state/reset logic. |
 | Low | Repeated `FileReader` boilerplate in import/load handlers | `app.js:813-821`, `app.js:2649-2665`, `app.js:2722-2734`, `app.js:2764-2771`, `app.js:2799-2808`, `app.js:2824-2833`, `app.js:4613-4630`, `app.js:4669-4683` | Added helper `readFileAsText(file, onText)` and replaced repeated local FileReader setup across sentence notes / transcript / notes / visual / chunk / marks imports. |
+| Low | Repeated event file extraction pattern (`event.target.files[0]`) | `app.js:798-800`, `app.js:2658`, `app.js:2705`, `app.js:2751`, `app.js:2786`, `app.js:2814`, `app.js:4601`, `app.js:4660` | Added helper `getFirstFileFromEvent(event)` and reused it across import handlers in the import/restore/load-state subsystem. |
+| Low | Repeated current-audio filename base derivation for export names | `app.js:802-806`, `app.js:2682`, `app.js:4627` | Added helper `getCurrentAudioFilenameBase(fallback)` and reused it for sentence-note and chunk-note export filename generation. |
+| Low | Repeated current-audio context assignment logic | `app.js:808-812`, `app.js:2507`, `app.js:2510`, `app.js:2709` | Added helper `applyCurrentAudioMeta(meta)` and reused it in restore/audio-load flow to keep context-setting logic localized. |
 
 ## Deferred (should wait for product/UI decision)
 
@@ -34,3 +37,4 @@ All applied changes remain conservative and behavior-preserving.
 - No hidden sentence-note meta logic was removed in this pass.
 - No playback or selection behavior was changed.
 - This round stayed within one local subsystem: import/restore/load-state helper cleanup.
+- This round further organized the same subsystem with small helper extraction only (no event-model or runtime interaction changes).
