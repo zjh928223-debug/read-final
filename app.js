@@ -251,12 +251,54 @@
         return `${name}__${size}__${modified}`;
     }
 
+    function buildTranscriptKey(data) {
+        const segs = Array.isArray(data) ? data : ((data && Array.isArray(data.segments)) ? data.segments : segments);
+        const safeSegments = Array.isArray(segs) ? segs : [];
+        const flatWords = safeSegments.flatMap(seg => Array.isArray(seg && seg.words) ? seg.words : []);
+        const firstWord = flatWords[0] || {};
+        const lastWord = flatWords[flatWords.length - 1] || {};
+        const firstSeg = safeSegments[0] || {};
+        const lastSeg = safeSegments[safeSegments.length - 1] || {};
+        const textSeed = [
+            firstSeg.text || '',
+            lastSeg.text || '',
+            firstWord.word || '',
+            lastWord.word || ''
+        ].join('|');
+        let hash = 0;
+        for (let i = 0; i < textSeed.length; i++) {
+            hash = ((hash << 5) - hash) + textSeed.charCodeAt(i);
+            hash |= 0;
+        }
+        return [
+            safeSegments.length,
+            flatWords.length,
+            Number(firstWord.start ?? firstSeg.start ?? 0).toFixed(3),
+            Number(lastWord.end ?? lastSeg.end ?? 0).toFixed(3),
+            Math.abs(hash)
+        ].join('__');
+    }
+
     function getChunkNotesStorageKey() {
         return `chunkNotes::${currentAudioKey || 'default-audio'}`;
     }
 
     function getChunkNoteDraftStorageKey() {
         return `chunkNoteDraft::${currentAudioKey || 'default-audio'}`;
+    }
+
+    function getSentenceNotesStorageKey() {
+        return 'allSentenceNotesByDoc';
+    }
+
+    function getLegacySentenceNotesStorageKey(audioKey = currentAudioKey) {
+        return `sentenceNotes::${audioKey || 'default-audio'}`;
+    }
+
+    function buildCurrentSentenceDocId(transcriptSource = null) {
+        const audioScope = currentAudioKey || 'default-audio';
+        const transcriptScope = buildTranscriptKey(transcriptSource);
+        return `${audioScope}::${transcriptScope}`;
     }
 
     function findNearestChunkWord(enDiv, clientX, clientY) {
@@ -585,6 +627,164 @@
             else if (i === end) span.classList.add('annotated-active-end');
             else span.classList.add('annotated-active-mid');
         }
+    }
+
+    async function loadSentenceNotesForCurrentAudio() {
+        const data = await loadFromDB(getSentenceNotesStorageKey());
+        if (data && typeof data === 'object' && !Array.isArray(data)) {
+            allSentenceNotesByDoc = Object.fromEntries(
+                Object.entries(data).map(([docId, notes]) => [
+                    String(docId),
+                    normalizeSentenceNotesScope(notes)
+                ])
+            );
+        } else {
+            allSentenceNotesByDoc = {};
+        }
+        currentDocId = buildCurrentSentenceDocId();
+        if (!allSentenceNotesByDoc[currentDocId]) {
+            const legacy = await loadFromDB(getLegacySentenceNotesStorageKey());
+            if (legacy && typeof legacy === 'object' && !Array.isArray(legacy)) {
+                allSentenceNotesByDoc[currentDocId] = normalizeSentenceNotesScope(legacy);
+            }
+        }
+        sentenceNotesMap = normalizeSentenceNotesScope(allSentenceNotesByDoc[currentDocId] || {});
+    }
+
+    function saveSentenceNotesDebounced() {
+        persistSentenceNotesForCurrentDoc();
+    }
+
+    function makeLegacySentenceNoteItemId(sentenceId, updatedAt = 0) {
+        return `legacy_${String(sentenceId || 'sentence')}_${Number(updatedAt || 0).toString(36)}`;
+    }
+
+    function makeSentenceNoteItemId(sentenceId) {
+        return `item_${String(sentenceId || 'sentence').replace(/[^a-z0-9_-]+/gi, '_')}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+    }
+
+    function normalizeSentenceNoteItem(sentenceId, item, fallbackItemId = '') {
+        const source = item && typeof item === 'object' ? item : {};
+        const createdAt = Number.isFinite(Number(source.createdAt))
+            ? Number(source.createdAt)
+            : (Number.isFinite(Number(source.updatedAt)) ? Number(source.updatedAt) : Date.now());
+        const updatedAt = Number.isFinite(Number(source.updatedAt)) ? Number(source.updatedAt) : createdAt;
+        return {
+            itemId: String(source.itemId || fallbackItemId || makeLegacySentenceNoteItemId(sentenceId, updatedAt)),
+            selectedText: typeof source.selectedText === 'string'
+                ? source.selectedText
+                : (typeof source.focusPhrase === 'string' ? source.focusPhrase : ''),
+            noteBody: typeof source.noteBody === 'string'
+                ? source.noteBody
+                : (typeof source.note === 'string' ? source.note : ''),
+            createdAt,
+            updatedAt
+        };
+    }
+
+    function normalizeSentenceNoteRecord(sentenceId, note) {
+        const safeSentenceId = String(sentenceId || (note && note.sentenceId) || '');
+        const source = note && typeof note === 'object' ? note : {};
+        if (Array.isArray(source.items)) {
+            return {
+                sentenceId: safeSentenceId,
+                items: source.items
+                    .map((item, idx) => normalizeSentenceNoteItem(safeSentenceId, item, `migrated_${idx}`))
+                    .filter(item => item.selectedText.trim() || item.noteBody.trim())
+            };
+        }
+        const legacySelectedText = typeof source.focusPhrase === 'string' ? source.focusPhrase : '';
+        const legacyNoteBody = typeof source.noteBody === 'string' ? source.noteBody : '';
+        const legacyUpdatedAt = Number.isFinite(Number(source.updatedAt)) ? Number(source.updatedAt) : Date.now();
+        const items = (legacySelectedText.trim() || legacyNoteBody.trim())
+            ? [normalizeSentenceNoteItem(safeSentenceId, {
+                itemId: makeLegacySentenceNoteItemId(safeSentenceId, legacyUpdatedAt),
+                selectedText: legacySelectedText,
+                noteBody: legacyNoteBody,
+                createdAt: legacyUpdatedAt,
+                updatedAt: legacyUpdatedAt
+            })]
+            : [];
+        return {
+            sentenceId: safeSentenceId,
+            items
+        };
+    }
+
+    function normalizeSentenceNotesScope(scope) {
+        if (!scope || typeof scope !== 'object' || Array.isArray(scope)) return {};
+        return Object.fromEntries(
+            Object.entries(scope).map(([sentenceId, note]) => [String(sentenceId), normalizeSentenceNoteRecord(sentenceId, note)])
+        );
+    }
+
+    function getSentenceNoteRecord(sentenceId) {
+        const safeSentenceId = String(sentenceId || '');
+        if (!safeSentenceId) return null;
+        const normalized = normalizeSentenceNoteRecord(safeSentenceId, sentenceNotesMap[safeSentenceId]);
+        sentenceNotesMap[safeSentenceId] = normalized;
+        return normalized;
+    }
+
+    function getSortedSentenceNoteItems(sentenceId) {
+        const record = getSentenceNoteRecord(sentenceId);
+        return record
+            ? [...record.items].sort((a, b) => (a.createdAt - b.createdAt) || (a.updatedAt - b.updatedAt) || String(a.itemId).localeCompare(String(b.itemId)))
+            : [];
+    }
+
+    function persistSentenceNotesForCurrentDoc() {
+        if (!currentDocId) return;
+        const cleaned = {};
+        Object.entries(sentenceNotesMap || {}).forEach(([sentenceId, note]) => {
+            const normalized = normalizeSentenceNoteRecord(sentenceId, note);
+            if (!normalized.items.length) return;
+            cleaned[String(sentenceId)] = normalized;
+        });
+        if (Object.keys(cleaned).length > 0) {
+            allSentenceNotesByDoc[currentDocId] = cleaned;
+        } else {
+            delete allSentenceNotesByDoc[currentDocId];
+        }
+        saveToDB(getSentenceNotesStorageKey(), allSentenceNotesByDoc);
+    }
+
+    async function switchSentenceNotesDoc(transcriptSource = null) {
+        persistSelectedSentenceNote();
+        persistSentenceNotesForCurrentDoc();
+        currentDocId = buildCurrentSentenceDocId(transcriptSource);
+        if (!allSentenceNotesByDoc[currentDocId]) {
+            const legacy = await loadFromDB(getLegacySentenceNotesStorageKey());
+            if (legacy && typeof legacy === 'object' && !Array.isArray(legacy)) {
+                allSentenceNotesByDoc[currentDocId] = normalizeSentenceNotesScope(legacy);
+            }
+        }
+        sentenceNotesMap = normalizeSentenceNotesScope(allSentenceNotesByDoc[currentDocId] || {});
+        sentenceNoteDraft = null;
+        notePreviewEditingItemId = '';
+        notePreviewSavedItemId = '';
+        selectedSentence = null;
+        renderNotePreviewSidebar();
+    }
+
+    function buildSentenceNotesExportSnapshot() {
+        persistSelectedSentenceNote();
+        persistSentenceNotesForCurrentDoc();
+        return {
+            docId: currentDocId || buildCurrentSentenceDocId(),
+            exportedAt: Date.now(),
+            notes: normalizeSentenceNotesScope(sentenceNotesMap)
+        };
+    }
+
+    function triggerSentenceNotesDownload(snapshot, filename) {
+        const blob = new Blob([JSON.stringify(snapshot, null, 2)], { type: 'application/json' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
     }
 
     function setSelectedChunkNote(noteId) {
@@ -1847,6 +2047,7 @@
     const highlightModeBtn = document.getElementById('highlight-mode-btn');
     const themeToggleBtn = document.getElementById('theme-toggle');
     const toggleSidebarBtn = document.getElementById('toggle-sidebar-btn');
+    const toggleNotePreviewBtn = document.getElementById('toggle-note-preview-btn');
     const toggleChunkBtn = document.getElementById('toggle-chunk-btn'); 
     const chunkCnHoldBtn = document.getElementById('btn-chunk-cn-hold');
     if (chunkCnHoldBtn) {
@@ -1879,12 +2080,20 @@
     const importChunkNotesBtn = document.getElementById('btn-import-chunk-notes');
     const importChunkNotesInput = document.getElementById('import-chunk-notes-file');
     const exportChunkNotesBtn = document.getElementById('btn-export-chunk-notes');
+    const importSentenceNotesBtn = document.getElementById('btn-import-sentence-notes');
+    const importSentenceNotesInput = document.getElementById('import-sentence-notes-file');
+    const exportSentenceNotesBtn = document.getElementById('btn-export-sentence-notes');
     const chunkNoteSvgLayer = document.getElementById('chunk-note-svg-layer');
     let chunkNoteLayer = document.getElementById('chunk-note-layer');
     const chunkNoteProbe = document.getElementById('chunk-note-probe');
     const chunkNoteCtxMenu = document.getElementById('chunk-note-ctx-menu');
     const chunkNoteCtxAddBtn = document.getElementById('chunk-note-ctx-add');
     const mainAppArea = document.getElementById('main-app-area');
+    const notePreviewSidebar = document.getElementById('note-preview-sidebar');
+    const notePreviewResizeHandle = document.getElementById('note-preview-resize-handle');
+    const notePreviewResizeHandleY = document.getElementById('note-preview-resize-handle-y');
+    const notePreviewEmpty = document.getElementById('note-preview-empty');
+    const notePreviewList = document.getElementById('note-preview-list');
     
     const importMarksBtn = document.getElementById('import-marks-btn');
     const importMarksInput = document.getElementById('import-marks-file');
@@ -1955,6 +2164,21 @@
     let chunkNotesFileName = '';
     let currentAudioMeta = null;
     let currentAudioKey = 'default-audio';
+    let currentDocId = 'default-audio::0__0__0.000__0.000__0';
+    let notePreviewVisible = true;
+    let notePreviewWidth = 340;
+    let notePreviewHeight = 640;
+    let selectedSentence = null;
+    let sentenceNotesMap = {};
+    let allSentenceNotesByDoc = {};
+    let notePreviewResizeRaf = 0;
+    let notePreviewSavedHintTimer = 0;
+    let notePreviewSavedItemId = '';
+    let notePreviewEditingItemId = '';
+    let sentenceNoteDraft = null;
+    let notePreviewPendingScrollItemId = '';
+    let notePreviewListScrollTop = 0;
+    let chunkPointerDown = null;
     ensureChunkNoteOverlayLayers();
 
     // === 样式编辑器逻辑 (Style Editor Logic) ===
@@ -2255,12 +2479,16 @@
             chunkNoteDraftRestoreDone = false;
         }
         await loadChunkNotesForCurrentAudio();
+        await loadSentenceNotesForCurrentAudio();
 
         const transcriptData = await loadFromDB('transcript');
         if (transcriptData) {
             processTranscript(transcriptData);
+            await switchSentenceNotesDoc(transcriptData);
             lblTranscript.classList.add('loaded');
             lblTranscript.innerText = "字幕已恢复";
+        } else {
+            await switchSentenceNotesDoc();
         }
 
         const notesData = await loadFromDB('notes');
@@ -2335,6 +2563,16 @@
           }
       }
       if(localStorage.getItem('chunkNoteArrowSize')) { document.documentElement.style.setProperty('--chunk-note-arrow-size', localStorage.getItem('chunkNoteArrowSize')); }
+      const storedPreviewVisible = localStorage.getItem('notePreviewVisible');
+      if (storedPreviewVisible !== null) notePreviewVisible = storedPreviewVisible === 'true';
+      const storedPreviewWidth = parseFloat(localStorage.getItem('notePreviewWidth') || '');
+      if (Number.isFinite(storedPreviewWidth)) {
+          notePreviewWidth = Math.max(280, Math.min(520, storedPreviewWidth));
+      }
+      const storedPreviewHeight = parseFloat(localStorage.getItem('notePreviewHeight') || '');
+      if (Number.isFinite(storedPreviewHeight)) {
+          notePreviewHeight = Math.max(420, Math.min(window.innerHeight - 28, storedPreviewHeight));
+      }
     } catch(e){}
 
     function initTheme() {
@@ -2370,6 +2608,58 @@
         refreshAllChunkNoteVisuals();
     });
     initTheme();
+    if (toggleNotePreviewBtn) {
+        toggleNotePreviewBtn.addEventListener('click', () => toggleNotePreviewSidebar());
+    }
+    if (importSentenceNotesBtn && importSentenceNotesInput) {
+        importSentenceNotesBtn.addEventListener('click', () => importSentenceNotesInput.click());
+        importSentenceNotesInput.addEventListener('change', e => {
+            const file = e.target.files && e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = evt => {
+                try {
+                    const data = JSON.parse(evt.target.result);
+                    applyImportedSentenceNotesSnapshot(data);
+                    showToast('句侧栏笔记已导入', 'success');
+                } catch (err) {
+                    if (err && err.message === 'docId mismatch') {
+                        showError('SENTENCE_NOTE_IMPORT', `当前内容 docId 不匹配，导入已拦截。\ncurrent: ${currentDocId}`);
+                    } else {
+                        showError('SENTENCE_NOTE_IMPORT', err && err.message ? err.message : 'Invalid sentence notebook JSON');
+                    }
+                }
+            };
+            reader.readAsText(file);
+            e.target.value = '';
+        });
+    }
+    if (exportSentenceNotesBtn) {
+        exportSentenceNotesBtn.addEventListener('click', () => {
+            const snapshot = buildSentenceNotesExportSnapshot();
+            const filenameBase = (currentAudioMeta && currentAudioMeta.name) ? currentAudioMeta.name.replace(/\.[^.]+$/, '') : 'document';
+            triggerSentenceNotesDownload(snapshot, `${filenameBase}_sentence_notebook.json`);
+            showToast('句侧栏笔记已导出', 'success');
+        });
+    }
+    if (transcriptContainer) {
+        transcriptContainer.addEventListener('mouseup', () => {
+            setTimeout(() => { maybeCaptureSentenceFocusPhrase(); }, 0);
+        });
+        transcriptContainer.addEventListener('keyup', () => {
+            setTimeout(() => { maybeCaptureSentenceFocusPhrase(); }, 0);
+        });
+    }
+    if (notePreviewList) {
+        notePreviewList.addEventListener('scroll', () => {
+            notePreviewListScrollTop = notePreviewList.scrollTop;
+        }, { passive: true });
+        notePreviewList.addEventListener('wheel', (e) => {
+            e.stopPropagation();
+        }, { passive: true });
+    }
+    initNotePreviewResize();
+    renderNotePreviewSidebar();
 
     // --- File Handlers ---
     
@@ -2377,6 +2667,8 @@
     audioFileInput.addEventListener('change', e => { 
         const file = e.target.files[0];
         if(!file) return;
+        persistSelectedSentenceNote();
+        persistSentenceNotesForCurrentDoc();
         saveToDB('audio', file);
         currentAudioMeta = { name: file.name || 'audio', size: file.size || 0, lastModified: file.lastModified || 0, type: file.type || '' };
         currentAudioKey = buildAudioKey(currentAudioMeta);
@@ -2386,7 +2678,11 @@
         closeChunkNoteExportDialog();
         chunkNoteDraftRestoreDone = false;
         saveToDB('audioMeta', currentAudioMeta);
-        loadChunkNotesForCurrentAudio().then(() => { if (isChunkMode) renderChunkMode(); });
+        Promise.all([loadChunkNotesForCurrentAudio(), loadSentenceNotesForCurrentAudio()]).then(async () => {
+            await switchSentenceNotesDoc();
+            renderNotePreviewSidebar();
+            if (isChunkMode) renderChunkMode();
+        });
         audioPlayer.src = URL.createObjectURL(file);
         lblAudio.classList.add('loaded');
         lblAudio.innerText = "已加载";
@@ -2397,11 +2693,14 @@
       const file = event.target.files[0];
       if(!file) return;
       const reader = new FileReader();
-      reader.onload = e => {
+      reader.onload = async e => {
         try {
+          persistSelectedSentenceNote();
+          persistSentenceNotesForCurrentDoc();
           const json = validateTranscriptData(JSON.parse(e.target.result));
           saveToDB('transcript', json);
           processTranscript(json);
+          await switchSentenceNotesDoc(json);
           lblTranscript.classList.add('loaded');
           lblTranscript.innerText = "已加载";
           showToast('Transcript loaded', 'success');
@@ -2894,6 +3193,9 @@
             const chunkRef = getChunkRef(chunk, idx);
             chunkBlock.dataset.chunkRef = chunkRef;
             chunkBlock.dataset.chunkIdx = String(idx);
+            if (selectedSentence && selectedSentence.chunkRef === chunkRef) {
+                chunkBlock.classList.add('chunk-selected');
+            }
             
             // 如果该句在字典里记录为 true，加上 manual-show 类
             if (manualChunkStates[idx]) {
@@ -2937,8 +3239,22 @@
             }
             chunkBlock.appendChild(rowDiv);
 
+            chunkBlock.addEventListener('mousedown', (e) => {
+                if (e.button !== 0) return;
+                if (e.target.closest('.chunk-note-tag')) return;
+                chunkPointerDown = {
+                    chunkRef,
+                    x: e.clientX,
+                    y: e.clientY
+                };
+            });
+
             chunkBlock.onclick = (e) => {
-                if (e.target !== chunkBlock && e.target !== enDiv && e.target !== cnDiv && e.target !== leftDiv && e.target !== rowDiv) return; 
+                if (e.target.closest('.chunk-note-tag')) return;
+                const moved = !!(chunkPointerDown && chunkPointerDown.chunkRef === chunkRef && ((Math.abs(e.clientX - chunkPointerDown.x) > 4) || (Math.abs(e.clientY - chunkPointerDown.y) > 4)));
+                chunkPointerDown = null;
+                if (hasActiveTextSelectionWithinChunk() || moved) return;
+                selectSentenceFromChunkTarget(chunkBlock);
                 audioPlayer.currentTime = chunk.start;
                 forceUpdateUI(chunk.start);
             };
@@ -3093,7 +3409,9 @@
             s.id = `word-${index}`;
             s.style.cursor = 'pointer';
             s.onclick = (e) => { 
+                if (isChunkMode && hasActiveTextSelectionWithinChunk()) return;
                 e.stopPropagation(); 
+                if (isChunkMode) selectSentenceFromChunkTarget(e.currentTarget);
                 const w = words[index];
                 if(w) { 
                     audioPlayer.currentTime = w.start; 
@@ -3110,7 +3428,9 @@
             s.className = 'punct';
             if (index !== -1) { 
                  s.onclick = (e) => { 
+                     if (isChunkMode && hasActiveTextSelectionWithinChunk()) return;
                      e.stopPropagation(); 
+                     if (isChunkMode) selectSentenceFromChunkTarget(e.currentTarget);
                      audioPlayer.currentTime = words[index].start; 
                      forceUpdateUI(words[index].start);
                  };
@@ -3120,11 +3440,429 @@
         return s;
     }
 
+    function selectSentenceFromChunkTarget(target) {
+        if (!isChunkMode || !hasAiChunkData) return false;
+        const chunkBlock = target && target.closest ? target.closest('.chunk-block') : null;
+        if (!chunkBlock) return false;
+        const chunkRef = String(chunkBlock.dataset.chunkRef || '');
+        const idx = Number(chunkBlock.dataset.chunkIdx || '-1');
+        if (!chunkRef || idx < 0) return false;
+        const enDiv = chunkBlock.querySelector('.chunk-en');
+        const text = ((enDiv && enDiv.textContent) || '').replace(/\s+/g, ' ').trim();
+        setSelectedSentence({
+            index: idx,
+            sentenceId: chunkRef,
+            chunkRef,
+            text
+        });
+        return true;
+    }
+
+    function hasActiveTextSelectionWithinChunk() {
+        const selection = window.getSelection();
+        if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return false;
+        const text = selection.toString().replace(/\s+/g, ' ').trim();
+        if (!text) return false;
+        const range = selection.getRangeAt(0);
+        const element = range.commonAncestorContainer.nodeType === Node.ELEMENT_NODE
+            ? range.commonAncestorContainer
+            : range.commonAncestorContainer.parentElement;
+        return !!(element && element.closest && element.closest('.chunk-en'));
+    }
+
     // === Toggles ===
     function toggleSidebar() {
         document.body.classList.toggle('sidebar-open');
         toggleSidebarBtn.classList.toggle('active', document.body.classList.contains('sidebar-open'));
         setTimeout(() => window.dispatchEvent(new Event('resize')), 300);
+    }
+
+    function applyNotePreviewWidth() {
+        document.documentElement.style.setProperty('--note-preview-width', `${notePreviewWidth}px`);
+        document.documentElement.style.setProperty('--note-preview-height', `${notePreviewHeight}px`);
+    }
+
+    function formatSentenceNoteItemMeta(item, itemId, isEditing = false) {
+        if (isEditing) return 'Editing note...';
+        if (notePreviewSavedItemId && notePreviewSavedItemId === itemId) return 'Saved just now';
+        if (item && item.updatedAt) return `Last saved ${new Date(item.updatedAt).toLocaleString()}`;
+        return 'Draft item';
+    }
+
+    function triggerSentenceNoteSavedFeedback(itemId = '') {
+        notePreviewSavedItemId = String(itemId || '');
+        if (notePreviewSavedHintTimer) clearTimeout(notePreviewSavedHintTimer);
+        notePreviewSavedHintTimer = setTimeout(() => {
+            notePreviewSavedItemId = '';
+            renderNotePreviewSidebar();
+        }, 1400);
+    }
+
+    function findSentenceNoteItem(sentenceId, itemId) {
+        const record = getSentenceNoteRecord(sentenceId);
+        if (!record) return { record: null, item: null, index: -1 };
+        const index = record.items.findIndex(item => String(item.itemId || '') === String(itemId || ''));
+        return {
+            record,
+            item: index >= 0 ? record.items[index] : null,
+            index
+        };
+    }
+
+    function discardSentenceNoteDraft(shouldRender = true) {
+        if (!sentenceNoteDraft) return;
+        if (notePreviewEditingItemId === sentenceNoteDraft.itemId) notePreviewEditingItemId = '';
+        sentenceNoteDraft = null;
+        if (shouldRender) renderNotePreviewSidebar();
+    }
+
+    function commitSentenceNoteDraft(shouldRender = true) {
+        if (!sentenceNoteDraft) return false;
+        const noteBody = String(sentenceNoteDraft.noteBody || '');
+        if (!noteBody.trim()) {
+            discardSentenceNoteDraft(shouldRender);
+            return false;
+        }
+        const sentenceId = String(sentenceNoteDraft.sentenceId || '');
+        const record = getSentenceNoteRecord(sentenceId);
+        if (!record) {
+            discardSentenceNoteDraft(shouldRender);
+            return false;
+        }
+        const now = Date.now();
+        const committed = normalizeSentenceNoteItem(sentenceId, {
+            itemId: sentenceNoteDraft.itemId,
+            selectedText: sentenceNoteDraft.selectedText,
+            noteBody,
+            createdAt: sentenceNoteDraft.createdAt || now,
+            updatedAt: now
+        }, sentenceNoteDraft.itemId);
+        record.items.push(committed);
+        sentenceNotesMap[sentenceId] = record;
+        const committedItemId = committed.itemId;
+        sentenceNoteDraft = null;
+        notePreviewEditingItemId = '';
+        saveSentenceNotesDebounced();
+        triggerSentenceNoteSavedFeedback(committedItemId);
+        if (shouldRender) renderNotePreviewSidebar();
+        return true;
+    }
+
+    function persistSentenceNoteItem(sentenceId, itemId, shouldRender = true) {
+        const { record, item, index } = findSentenceNoteItem(sentenceId, itemId);
+        if (!record || !item || index < 0) return false;
+        const nextBody = String(item.noteBody || '');
+        if (!nextBody.trim()) {
+            if (notePreviewList) notePreviewListScrollTop = notePreviewList.scrollTop;
+            record.items.splice(index, 1);
+            if (!record.items.length) delete sentenceNotesMap[sentenceId];
+            else sentenceNotesMap[sentenceId] = record;
+            notePreviewEditingItemId = '';
+            saveSentenceNotesDebounced();
+            if (shouldRender) renderNotePreviewSidebar();
+            return false;
+        }
+        item.updatedAt = Date.now();
+        sentenceNotesMap[sentenceId] = record;
+        notePreviewEditingItemId = '';
+        saveSentenceNotesDebounced();
+        triggerSentenceNoteSavedFeedback(itemId);
+        if (shouldRender) renderNotePreviewSidebar();
+        return true;
+    }
+
+    function persistSelectedSentenceNote() {
+        if (!selectedSentence) return;
+        if (sentenceNoteDraft && sentenceNoteDraft.sentenceId === selectedSentence.sentenceId) {
+            commitSentenceNoteDraft(false);
+        }
+        if (notePreviewEditingItemId) {
+            persistSentenceNoteItem(String(selectedSentence.sentenceId || ''), notePreviewEditingItemId, false);
+        }
+        persistSentenceNotesForCurrentDoc();
+        renderNotePreviewSidebar();
+    }
+
+    function buildSentenceNoteItemElement(sentenceId, item, { isDraft = false } = {}) {
+        const wrapper = document.createElement('article');
+        wrapper.className = 'sentence-note-item';
+        wrapper.dataset.itemId = String(item.itemId || '');
+        if (isDraft) wrapper.classList.add('is-draft');
+        if (notePreviewEditingItemId && notePreviewEditingItemId === item.itemId) wrapper.classList.add('is-editing');
+
+        const selectedTextEl = document.createElement('p');
+        selectedTextEl.className = 'sentence-note-item-text';
+        selectedTextEl.textContent = String(item.selectedText || '').trim() || 'Selected text';
+        wrapper.appendChild(selectedTextEl);
+
+        const textarea = document.createElement('textarea');
+        textarea.className = 'sentence-note-item-body';
+        textarea.placeholder = 'Write note for this selected text...';
+        textarea.value = String(item.noteBody || '');
+        textarea.dataset.itemId = String(item.itemId || '');
+        textarea.dataset.sentenceId = String(sentenceId || '');
+        textarea.dataset.isDraft = isDraft ? 'true' : 'false';
+        wrapper.appendChild(textarea);
+
+        const meta = document.createElement('div');
+        meta.className = 'sentence-note-item-meta';
+        if (notePreviewEditingItemId && notePreviewEditingItemId === item.itemId) meta.classList.add('is-editing');
+        if (notePreviewSavedItemId && notePreviewSavedItemId === item.itemId) meta.classList.add('is-saved');
+        meta.textContent = formatSentenceNoteItemMeta(item, item.itemId, notePreviewEditingItemId === item.itemId);
+        wrapper.appendChild(meta);
+
+        textarea.addEventListener('focus', () => {
+            notePreviewSavedItemId = '';
+            notePreviewEditingItemId = String(item.itemId || '');
+            if (notePreviewSidebar) notePreviewSidebar.classList.add('note-editing');
+            wrapper.classList.add('is-editing');
+            meta.classList.remove('is-saved');
+            meta.classList.add('is-editing');
+            meta.textContent = 'Editing note...';
+            textarea.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        });
+        textarea.addEventListener('input', (e) => {
+            const value = String(e.target.value || '');
+            notePreviewSavedItemId = '';
+            notePreviewEditingItemId = String(item.itemId || '');
+            if (isDraft && sentenceNoteDraft && sentenceNoteDraft.itemId === item.itemId) {
+                sentenceNoteDraft.noteBody = value;
+                sentenceNoteDraft.updatedAt = Date.now();
+            } else {
+                const found = findSentenceNoteItem(sentenceId, item.itemId);
+                if (found.item) {
+                    found.item.noteBody = value;
+                    sentenceNotesMap[String(sentenceId || '')] = found.record;
+                }
+            }
+            wrapper.classList.add('is-editing');
+            meta.classList.remove('is-saved');
+            meta.classList.add('is-editing');
+            meta.textContent = 'Editing note...';
+        });
+        textarea.addEventListener('blur', () => {
+            if (isDraft) commitSentenceNoteDraft();
+            else persistSentenceNoteItem(String(sentenceId || ''), String(item.itemId || ''));
+        });
+        return wrapper;
+    }
+
+    function renderNotePreviewSidebar() {
+        if (!notePreviewSidebar || !notePreviewEmpty || !notePreviewList) return;
+        const previousScrollTop = notePreviewList.scrollTop;
+        applyNotePreviewWidth();
+        document.body.classList.toggle('note-preview-open', !!notePreviewVisible);
+        if (toggleNotePreviewBtn) toggleNotePreviewBtn.classList.toggle('active', !!notePreviewVisible);
+        notePreviewSidebar.classList.toggle('note-editing', !!notePreviewEditingItemId);
+        notePreviewSidebar.classList.toggle('note-has-selection', !!selectedSentence);
+        if (!selectedSentence) {
+            notePreviewEmpty.hidden = false;
+            notePreviewEmpty.textContent = 'No sentence selected\nClick a sentence to view its note here.';
+            notePreviewList.hidden = true;
+            notePreviewList.innerHTML = '';
+            notePreviewListScrollTop = 0;
+            return;
+        }
+        const sentenceId = String(selectedSentence.sentenceId || '');
+        const items = getSortedSentenceNoteItems(sentenceId);
+        const hasDraft = !!(sentenceNoteDraft && sentenceNoteDraft.sentenceId === sentenceId);
+        const renderItems = hasDraft ? [...items, sentenceNoteDraft] : items;
+        if (!renderItems.length) {
+            notePreviewEmpty.hidden = false;
+            notePreviewEmpty.textContent = 'No note items yet.\nSelect a word or phrase in this sentence to start a note.';
+            notePreviewList.hidden = true;
+            notePreviewList.innerHTML = '';
+            notePreviewListScrollTop = 0;
+            return;
+        }
+        notePreviewEmpty.hidden = true;
+        notePreviewList.hidden = false;
+        notePreviewList.innerHTML = '';
+        const frag = document.createDocumentFragment();
+        renderItems.forEach(item => {
+            frag.appendChild(buildSentenceNoteItemElement(sentenceId, item, {
+                isDraft: !!(sentenceNoteDraft && sentenceNoteDraft.itemId === item.itemId)
+            }));
+        });
+        notePreviewList.appendChild(frag);
+        if (notePreviewPendingScrollItemId) {
+            const target = notePreviewList.querySelector(`.sentence-note-item[data-item-id="${CSS.escape(notePreviewPendingScrollItemId)}"]`);
+            if (target) {
+                requestAnimationFrame(() => {
+                    target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+                });
+            }
+            notePreviewPendingScrollItemId = '';
+            notePreviewListScrollTop = notePreviewList.scrollTop;
+            return;
+        }
+        notePreviewList.scrollTop = Number.isFinite(notePreviewListScrollTop) ? notePreviewListScrollTop : previousScrollTop;
+        notePreviewListScrollTop = notePreviewList.scrollTop;
+    }
+
+    function toggleNotePreviewSidebar(forceState = null) {
+        notePreviewVisible = forceState === null ? !notePreviewVisible : !!forceState;
+        try { localStorage.setItem('notePreviewVisible', notePreviewVisible ? 'true' : 'false'); } catch (err) {}
+        renderNotePreviewSidebar();
+        setTimeout(() => window.dispatchEvent(new Event('resize')), 50);
+    }
+
+    function setSelectedSentence(nextSentence) {
+        persistSelectedSentenceNote();
+        notePreviewSavedItemId = '';
+        notePreviewEditingItemId = '';
+        selectedSentence = nextSentence ? { ...nextSentence } : null;
+        renderNotePreviewSidebar();
+    }
+
+    function updateSentenceFocusPhrase(sentence, focusPhrase) {
+        if (!sentence) return;
+        const sentenceId = String(sentence.sentenceId || '');
+        const nextSelectedText = String(focusPhrase || '').replace(/\s+/g, ' ').trim();
+        if (!sentenceId || !nextSelectedText) return;
+        persistSelectedSentenceNote();
+        notePreviewSavedItemId = '';
+        notePreviewEditingItemId = '';
+        selectedSentence = { ...sentence };
+        sentenceNoteDraft = {
+            sentenceId,
+            itemId: makeSentenceNoteItemId(sentenceId),
+            selectedText: nextSelectedText,
+            noteBody: '',
+            createdAt: Date.now(),
+            updatedAt: Date.now()
+        };
+        notePreviewEditingItemId = sentenceNoteDraft.itemId;
+        notePreviewPendingScrollItemId = sentenceNoteDraft.itemId;
+        renderNotePreviewSidebar();
+    }
+
+    function getSelectionChunkSentence() {
+        if (!isChunkMode || !hasAiChunkData) return null;
+        const selection = window.getSelection();
+        if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return null;
+        const selectedText = selection.toString().replace(/\s+/g, ' ').trim();
+        if (!selectedText) return null;
+        const range = selection.getRangeAt(0);
+        const startElement = range.startContainer.nodeType === Node.ELEMENT_NODE
+            ? range.startContainer
+            : range.startContainer.parentElement;
+        const endElement = range.endContainer.nodeType === Node.ELEMENT_NODE
+            ? range.endContainer
+            : range.endContainer.parentElement;
+        const startBlock = startElement && startElement.closest ? startElement.closest('.chunk-block') : null;
+        const endBlock = endElement && endElement.closest ? endElement.closest('.chunk-block') : null;
+        if (!startBlock || !endBlock || startBlock !== endBlock) return null;
+        const enDiv = startBlock.querySelector('.chunk-en');
+        if (!enDiv || !enDiv.contains(range.commonAncestorContainer)) return null;
+        const sentenceId = String(startBlock.dataset.chunkRef || '');
+        const index = Number(startBlock.dataset.chunkIdx || '-1');
+        const text = (enDiv.textContent || '').replace(/\s+/g, ' ').trim();
+        if (!sentenceId || index < 0) return null;
+        return {
+            sentenceId,
+            chunkRef: sentenceId,
+            index,
+            text,
+            focusPhrase: selectedText
+        };
+    }
+
+    function maybeCaptureSentenceFocusPhrase() {
+        const selected = getSelectionChunkSentence();
+        if (!selected) return false;
+        updateSentenceFocusPhrase(selected, selected.focusPhrase);
+        return true;
+    }
+
+    function applyImportedSentenceNotesSnapshot(data) {
+        if (!data || typeof data !== 'object' || Array.isArray(data)) {
+            throw new Error('invalid sentence notebook json');
+        }
+        const importDocId = String(data.docId || '');
+        if (!importDocId) {
+            throw new Error('missing docId');
+        }
+        if (importDocId !== currentDocId) {
+            throw new Error('docId mismatch');
+        }
+        if (!data.notes || typeof data.notes !== 'object' || Array.isArray(data.notes)) {
+            throw new Error('missing notes payload');
+        }
+        sentenceNotesMap = normalizeSentenceNotesScope(data.notes);
+        allSentenceNotesByDoc[currentDocId] = normalizeSentenceNotesScope(sentenceNotesMap);
+        sentenceNoteDraft = null;
+        notePreviewEditingItemId = '';
+        notePreviewSavedItemId = '';
+        saveToDB(getSentenceNotesStorageKey(), allSentenceNotesByDoc);
+        renderNotePreviewSidebar();
+    }
+
+    function initNotePreviewResize() {
+        if (notePreviewResizeHandle && notePreviewSidebar) {
+            notePreviewResizeHandle.addEventListener('mousedown', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                const startX = e.clientX;
+                const startWidth = notePreviewWidth;
+                const move = (ev) => {
+                    const delta = startX - ev.clientX;
+                    notePreviewWidth = Math.max(280, Math.min(520, startWidth + delta));
+                    if (!notePreviewResizeRaf) {
+                        notePreviewResizeRaf = requestAnimationFrame(() => {
+                            notePreviewResizeRaf = 0;
+                            applyNotePreviewWidth();
+                        });
+                    }
+                };
+                const up = () => {
+                    document.removeEventListener('mousemove', move);
+                    document.removeEventListener('mouseup', up);
+                    document.body.classList.remove('note-preview-resizing');
+                    if (notePreviewResizeRaf) {
+                        cancelAnimationFrame(notePreviewResizeRaf);
+                        notePreviewResizeRaf = 0;
+                    }
+                    applyNotePreviewWidth();
+                    try { localStorage.setItem('notePreviewWidth', String(notePreviewWidth)); } catch (err) {}
+                };
+                document.body.classList.add('note-preview-resizing');
+                document.addEventListener('mousemove', move);
+                document.addEventListener('mouseup', up);
+            });
+        }
+        if (notePreviewResizeHandleY && notePreviewSidebar) {
+            notePreviewResizeHandleY.addEventListener('mousedown', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                const startY = e.clientY;
+                const startHeight = notePreviewHeight;
+                const move = (ev) => {
+                    const delta = ev.clientY - startY;
+                    notePreviewHeight = Math.max(420, Math.min(window.innerHeight - 28, startHeight + delta));
+                    if (!notePreviewResizeRaf) {
+                        notePreviewResizeRaf = requestAnimationFrame(() => {
+                            notePreviewResizeRaf = 0;
+                            applyNotePreviewWidth();
+                        });
+                    }
+                };
+                const up = () => {
+                    document.removeEventListener('mousemove', move);
+                    document.removeEventListener('mouseup', up);
+                    document.body.classList.remove('note-preview-resizing-y');
+                    if (notePreviewResizeRaf) {
+                        cancelAnimationFrame(notePreviewResizeRaf);
+                        notePreviewResizeRaf = 0;
+                    }
+                    applyNotePreviewWidth();
+                    try { localStorage.setItem('notePreviewHeight', String(notePreviewHeight)); } catch (err) {}
+                };
+                document.body.classList.add('note-preview-resizing-y');
+                document.addEventListener('mousemove', move);
+                document.addEventListener('mouseup', up);
+            });
+        }
     }
 
     function toggleChunkMode(forceState = null) {

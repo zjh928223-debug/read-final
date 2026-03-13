@@ -101,6 +101,10 @@
           <button id="btn-import-chunk-notes" class="small-btn" title="导入备注 JSON">导注</button>
           <button id="btn-export-chunk-notes" class="small-btn" title="导出备注 JSON">存注</button>
           <button id="btn-chunk-note-style" title="调整备注样式" style="font-family:serif; font-weight:bold; padding: 3px 8px; margin-right: 2px;" onclick="openChunkNoteStyleModal()">N</button>
+          <input type="file" id="import-sentence-notes-file" accept=".json" style="display:none;">
+          <button id="btn-import-sentence-notes" class="small-btn" title="导入句侧栏笔记 JSON">导句注</button>
+          <button id="btn-export-sentence-notes" class="small-btn" title="导出句侧栏笔记 JSON">存句注</button>
+          <button id="toggle-note-preview-btn" class="small-btn" title="切换右侧阅读研究面板">句侧栏</button>
           
           <button id="toggle-sidebar-btn" onclick="toggleSidebar()">图解栏</button>
           
@@ -112,7 +116,17 @@
         </div>
       </div>
 
-      <div id="transcript-container">请按顺序加载文件...</div>
+      <div class="reading-shell">
+        <div id="transcript-container">请按顺序加载文件...</div>
+        <aside id="note-preview-sidebar" aria-label="Note preview sidebar">
+          <div id="note-preview-resize-handle" aria-hidden="true"></div>
+          <div id="note-preview-resize-handle-y" aria-hidden="true"></div>
+          <div class="note-preview-sidebar-inner">
+            <p id="note-preview-empty">Click a sentence to view its note here.</p>
+            <div id="note-preview-list" hidden></div>
+          </div>
+        </aside>
+      </div>
     </div>
   </div>
 
