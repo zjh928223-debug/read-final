@@ -1,10 +1,10 @@
-# Cleanup Candidates (Second Pass Status)
+# Cleanup Candidates (Conservative Cleanup Status)
 
 This file tracks candidate cleanup items with explicit triage:
 - `Safe to clean now`
 - `Should wait for product/UI decision`
 
-All applied changes in this pass were conservative and behavior-preserving.
+All applied changes remain conservative and behavior-preserving.
 
 ## Applied now (safe to clean now)
 
@@ -13,6 +13,10 @@ All applied changes in this pass were conservative and behavior-preserving.
 | Medium | Legacy sentence-note migration branch duplicated in two loaders | `app.js:649`, `app.js:735-742`, `app.js:764` | Added shared helper `ensureLegacySentenceNotesForDoc(docId)` and replaced duplicated branches in both load paths. |
 | Medium | Repeated "persist current sentence notes before content switch" sequence | `app.js:793-796`, `app.js:2679`, `app.js:2706` | Added helper `persistSentenceNotebookBeforeContentSwitch()` and reused it in audio/transcript change handlers. |
 | Low | Windows ADS artifacts committed as regular files | `.gitignore:1`, removed `*:Zone.Identifier` files under `cankao/` and repo root | Deleted ADS artifact files and added ignore rule `*:Zone.Identifier` to prevent re-introduction. |
+| Low | Repeated "loaded label" update sequence | `app.js:798-802`, `app.js:2491`, `app.js:2510`, `app.js:2518`, `app.js:2524`, `app.js:2702`, `app.js:2717`, `app.js:2760`, `app.js:2796` | Added helper `markFileLoaded(labelEl, text)` and reused it for audio/transcript/notes/visual load and restore paths. |
+| Low | Repeated delayed sentence-focus capture callback | `app.js:809-811`, `app.js:2666-2667` | Added helper `scheduleSentenceFocusCapture()` and reused it for transcript `mouseup`/`keyup` hooks. |
+| Low | Repeated input-target guard checks | `app.js:804-807`, `app.js:4360`, `app.js:4408`, `app.js:4445` | Added helper `isInputLikeTarget(target)` and reused it in keydown/keyup/delete-guard branches. |
+| Low | Repeated note-preview empty-state block | `app.js:3708-3714`, `app.js:3672`, `app.js:3680` | Added helper `showNotePreviewEmptyState(message)` to centralize identical empty-state/reset logic. |
 
 ## Deferred (should wait for product/UI decision)
 
@@ -27,3 +31,4 @@ All applied changes in this pass were conservative and behavior-preserving.
 - No UI redesign was done.
 - No broad refactor was done.
 - No hidden sentence-note meta logic was removed in this pass.
+- No playback or selection behavior was changed.

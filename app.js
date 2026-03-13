@@ -795,6 +795,21 @@
         persistSentenceNotesForCurrentDoc();
     }
 
+    function markFileLoaded(labelEl, text = '已加载') {
+        if (!labelEl) return;
+        labelEl.classList.add('loaded');
+        labelEl.innerText = text;
+    }
+
+    function isInputLikeTarget(target) {
+        const tagName = target && target.tagName ? target.tagName : '';
+        return tagName === 'INPUT' || tagName === 'TEXTAREA';
+    }
+
+    function scheduleSentenceFocusCapture() {
+        setTimeout(() => { maybeCaptureSentenceFocusPhrase(); }, 0);
+    }
+
     function setSelectedChunkNote(noteId) {
         selectedChunkNoteId = String(noteId || '');
         document.querySelectorAll('.chunk-note-tag.selected').forEach(el => el.classList.remove('selected'));
@@ -2473,8 +2488,7 @@
         const audioBlob = await loadFromDB('audio');
         if (audioBlob) {
             audioPlayer.src = URL.createObjectURL(audioBlob);
-            lblAudio.classList.add('loaded');
-            lblAudio.innerText = "音频已恢复";
+            markFileLoaded(lblAudio, '音频已恢复');
         }
         const audioMeta = await loadFromDB('audioMeta');
         if (audioMeta && typeof audioMeta === 'object') {
@@ -2493,8 +2507,7 @@
         if (transcriptData) {
             processTranscript(transcriptData);
             await switchSentenceNotesDoc(transcriptData);
-            lblTranscript.classList.add('loaded');
-            lblTranscript.innerText = "字幕已恢复";
+            markFileLoaded(lblTranscript, '字幕已恢复');
         } else {
             await switchSentenceNotesDoc();
         }
@@ -2502,15 +2515,13 @@
         const notesData = await loadFromDB('notes');
         if (notesData) {
             processNotes(notesData);
-            lblNotes.classList.add('loaded');
-            lblNotes.innerText = "注释已恢复";
+            markFileLoaded(lblNotes, '注释已恢复');
         }
 
         const visualData = await loadFromDB('visual');
         if (visualData) {
             processVisual(visualData);
-            lblVisual.classList.add('loaded');
-            lblVisual.innerText = "图解已恢复";
+            markFileLoaded(lblVisual, '图解已恢复');
         }
         
         const chunkData = await loadFromDB('chunkData'); 
@@ -2652,12 +2663,8 @@
         });
     }
     if (transcriptContainer) {
-        transcriptContainer.addEventListener('mouseup', () => {
-            setTimeout(() => { maybeCaptureSentenceFocusPhrase(); }, 0);
-        });
-        transcriptContainer.addEventListener('keyup', () => {
-            setTimeout(() => { maybeCaptureSentenceFocusPhrase(); }, 0);
-        });
+        transcriptContainer.addEventListener('mouseup', scheduleSentenceFocusCapture);
+        transcriptContainer.addEventListener('keyup', scheduleSentenceFocusCapture);
     }
     if (notePreviewList) {
         notePreviewList.addEventListener('scroll', () => {
@@ -2692,8 +2699,7 @@
             if (isChunkMode) renderChunkMode();
         });
         audioPlayer.src = URL.createObjectURL(file);
-        lblAudio.classList.add('loaded');
-        lblAudio.innerText = "已加载";
+        markFileLoaded(lblAudio);
     });
 
     // Transcript
@@ -2708,8 +2714,7 @@
           saveToDB('transcript', json);
           processTranscript(json);
           await switchSentenceNotesDoc(json);
-          lblTranscript.classList.add('loaded');
-          lblTranscript.innerText = "已加载";
+          markFileLoaded(lblTranscript);
           showToast('Transcript loaded', 'success');
         } catch(err) { showError('TRANSCRIPT_PARSE', err && err.message ? err.message : 'Invalid transcript JSON'); }
       };
@@ -2753,8 +2758,7 @@
         const text = e.target.result;
         saveToDB('notes', text);
         processNotes(text);
-        lblNotes.classList.add('loaded');
-        lblNotes.innerText = "已加载";
+        markFileLoaded(lblNotes);
         showToast('Notes loaded', 'success');
       };
       reader.readAsText(file);
@@ -2790,8 +2794,7 @@
           const data = validateVisualData(JSON.parse(e.target.result));
           saveToDB('visual', data);
           processVisual(data);
-          lblVisual.classList.add('loaded');
-          lblVisual.innerText = "已加载";
+          markFileLoaded(lblVisual);
           showToast('Visual data loaded', 'success');
         } catch(err) { showError('VISUAL_PARSE', err && err.message ? err.message : 'Invalid visual JSON'); }
       };
@@ -3666,11 +3669,7 @@
         notePreviewSidebar.classList.toggle('note-editing', !!notePreviewEditingItemId);
         notePreviewSidebar.classList.toggle('note-has-selection', !!selectedSentence);
         if (!selectedSentence) {
-            notePreviewEmpty.hidden = false;
-            notePreviewEmpty.textContent = 'No sentence selected\nClick a sentence to view its note here.';
-            notePreviewList.hidden = true;
-            notePreviewList.innerHTML = '';
-            notePreviewListScrollTop = 0;
+            showNotePreviewEmptyState('No sentence selected\nClick a sentence to view its note here.');
             return;
         }
         const sentenceId = String(selectedSentence.sentenceId || '');
@@ -3678,11 +3677,7 @@
         const hasDraft = !!(sentenceNoteDraft && sentenceNoteDraft.sentenceId === sentenceId);
         const renderItems = hasDraft ? [...items, sentenceNoteDraft] : items;
         if (!renderItems.length) {
-            notePreviewEmpty.hidden = false;
-            notePreviewEmpty.textContent = 'No note items yet.\nSelect a word or phrase in this sentence to start a note.';
-            notePreviewList.hidden = true;
-            notePreviewList.innerHTML = '';
-            notePreviewListScrollTop = 0;
+            showNotePreviewEmptyState('No note items yet.\nSelect a word or phrase in this sentence to start a note.');
             return;
         }
         notePreviewEmpty.hidden = true;
@@ -3708,6 +3703,14 @@
         }
         notePreviewList.scrollTop = Number.isFinite(notePreviewListScrollTop) ? notePreviewListScrollTop : previousScrollTop;
         notePreviewListScrollTop = notePreviewList.scrollTop;
+    }
+
+    function showNotePreviewEmptyState(message) {
+        notePreviewEmpty.hidden = false;
+        notePreviewEmpty.textContent = message;
+        notePreviewList.hidden = true;
+        notePreviewList.innerHTML = '';
+        notePreviewListScrollTop = 0;
     }
 
     // Sentence notebook: panel visibility + sentence selection
@@ -4354,7 +4357,7 @@
     }
 
     document.addEventListener('keydown', e => {
-        if(e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+        if (isInputLikeTarget(e.target)) return;
         if (e.ctrlKey || e.metaKey || e.altKey) return;
         const key = e.key; 
         const lowerKey = key.toLowerCase();
@@ -4402,7 +4405,7 @@
     });
 
     addEventListener('keyup', e => {
-        if(e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+        if (isInputLikeTarget(e.target)) return;
         if (!isChunkMode) return;
         const key = e.key;
         const lowerKey = key.toLowerCase();
@@ -4439,8 +4442,7 @@
             setSelectedChunkNote('');
         } else if ((e.key === 'Delete' || e.key === 'Backspace') && selectedChunkNoteId) {
             const target = e.target;
-            const tagName = target && target.tagName ? target.tagName : '';
-            if (tagName === 'INPUT' || tagName === 'TEXTAREA' || (target && target.isContentEditable)) return;
+            if (isInputLikeTarget(target) || (target && target.isContentEditable)) return;
             e.preventDefault();
             openChunkNoteDeleteDialog(selectedChunkNoteId);
         }
