@@ -1,0 +1,29 @@
+# Cleanup Candidates (Second Pass Status)
+
+This file tracks candidate cleanup items with explicit triage:
+- `Safe to clean now`
+- `Should wait for product/UI decision`
+
+All applied changes in this pass were conservative and behavior-preserving.
+
+## Applied now (safe to clean now)
+
+| Priority | Candidate | File / Lines | What was done |
+|---|---|---|---|
+| Medium | Legacy sentence-note migration branch duplicated in two loaders | `app.js:649`, `app.js:735-742`, `app.js:764` | Added shared helper `ensureLegacySentenceNotesForDoc(docId)` and replaced duplicated branches in both load paths. |
+| Medium | Repeated "persist current sentence notes before content switch" sequence | `app.js:793-796`, `app.js:2679`, `app.js:2706` | Added helper `persistSentenceNotebookBeforeContentSwitch()` and reused it in audio/transcript change handlers. |
+| Low | Windows ADS artifacts committed as regular files | `.gitignore:1`, removed `*:Zone.Identifier` files under `cankao/` and repo root | Deleted ADS artifact files and added ignore rule `*:Zone.Identifier` to prevent re-introduction. |
+
+## Deferred (should wait for product/UI decision)
+
+| Priority | Candidate | File / Lines | Why deferred | Suggested later action |
+|---|---|---|---|---|
+| High | Hidden sentence-note meta render path | `app.js:3493-3506`, `app.js:3618-3623`, `styles.css:1717-1732` | Per instruction, not removed without proving no UI dependency. This can still be re-enabled by style changes. | Decide whether meta feedback should be visible; then remove or restore consistently. |
+| High | Duplicate global keyboard listener split across two blocks | `app.js:4356-4402`, `app.js:4433-4447` | Listener merge is low-medium risk because shortcut ordering is user-visible and tied to modal/selection state. | Merge only with explicit shortcut regression checklist. |
+| Medium | `saveSentenceNotesDebounced` name does not match behavior | `app.js:653-655` | Renaming is behavior-neutral but touches multiple references; deferred to avoid churn during active feature changes. | Rename in a dedicated naming pass (or implement true debounce). |
+| Low | `formatSentenceNoteItemMeta` data path likely stale under current UI policy | `app.js:3493-3499` | Depends on the hidden-meta decision above. | Clean together with sentence-note meta visibility decision. |
+
+## Notes
+- No UI redesign was done.
+- No broad refactor was done.
+- No hidden sentence-note meta logic was removed in this pass.

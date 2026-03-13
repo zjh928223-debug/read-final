@@ -244,6 +244,7 @@
         return input;
     }
 
+    // === Stable document/audio keys ===
     function buildAudioKey(meta) {
         const name = (meta && meta.name) ? meta.name : 'audio';
         const size = (meta && Number.isFinite(meta.size)) ? meta.size : 0;
@@ -279,6 +280,7 @@
         ].join('__');
     }
 
+    // === Persistent storage keys ===
     function getChunkNotesStorageKey() {
         return `chunkNotes::${currentAudioKey || 'default-audio'}`;
     }
@@ -481,6 +483,7 @@
         }, 180);
     }
 
+    // === Chunk-note persistence lifecycle ===
     async function loadChunkNotesForCurrentAudio() {
         const data = await loadFromDB(getChunkNotesStorageKey());
         if (data && Array.isArray(data.notes)) {
@@ -629,6 +632,7 @@
         }
     }
 
+    // === Sentence notebook persistence lifecycle ===
     async function loadSentenceNotesForCurrentAudio() {
         const data = await loadFromDB(getSentenceNotesStorageKey());
         if (data && typeof data === 'object' && !Array.isArray(data)) {
@@ -642,12 +646,7 @@
             allSentenceNotesByDoc = {};
         }
         currentDocId = buildCurrentSentenceDocId();
-        if (!allSentenceNotesByDoc[currentDocId]) {
-            const legacy = await loadFromDB(getLegacySentenceNotesStorageKey());
-            if (legacy && typeof legacy === 'object' && !Array.isArray(legacy)) {
-                allSentenceNotesByDoc[currentDocId] = normalizeSentenceNotesScope(legacy);
-            }
-        }
+        await ensureLegacySentenceNotesForDoc(currentDocId);
         sentenceNotesMap = normalizeSentenceNotesScope(allSentenceNotesByDoc[currentDocId] || {});
     }
 
@@ -733,6 +732,15 @@
             : [];
     }
 
+    function ensureLegacySentenceNotesForDoc(docId) {
+        if (!docId || allSentenceNotesByDoc[docId]) return;
+        return loadFromDB(getLegacySentenceNotesStorageKey()).then((legacy) => {
+            if (legacy && typeof legacy === 'object' && !Array.isArray(legacy)) {
+                allSentenceNotesByDoc[docId] = normalizeSentenceNotesScope(legacy);
+            }
+        });
+    }
+
     function persistSentenceNotesForCurrentDoc() {
         if (!currentDocId) return;
         const cleaned = {};
@@ -753,12 +761,7 @@
         persistSelectedSentenceNote();
         persistSentenceNotesForCurrentDoc();
         currentDocId = buildCurrentSentenceDocId(transcriptSource);
-        if (!allSentenceNotesByDoc[currentDocId]) {
-            const legacy = await loadFromDB(getLegacySentenceNotesStorageKey());
-            if (legacy && typeof legacy === 'object' && !Array.isArray(legacy)) {
-                allSentenceNotesByDoc[currentDocId] = normalizeSentenceNotesScope(legacy);
-            }
-        }
+        await ensureLegacySentenceNotesForDoc(currentDocId);
         sentenceNotesMap = normalizeSentenceNotesScope(allSentenceNotesByDoc[currentDocId] || {});
         sentenceNoteDraft = null;
         notePreviewEditingItemId = '';
@@ -785,6 +788,11 @@
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
+    }
+
+    function persistSentenceNotebookBeforeContentSwitch() {
+        persistSelectedSentenceNote();
+        persistSentenceNotesForCurrentDoc();
     }
 
     function setSelectedChunkNote(noteId) {
@@ -2040,7 +2048,7 @@
         document.documentElement.style.setProperty('--chunk-note-arrow-size-effective', `${effective}px`);
     }
 
-    // === UI Elements ===
+    // === DOM bindings ===
     const audioPlayer = document.getElementById('audio-player');
     const transcriptContainer = document.getElementById('transcript-container');
     const toggleFollowBtn = document.getElementById('toggle-follow');
@@ -2100,7 +2108,7 @@
     const exportJsonBtn = document.getElementById('export-json');
     const exportMdAllBtn = document.getElementById('export-md-all');
 
-    // State
+    // === Runtime state ===
     let words = [];
     let segments = [];
     let currentWordIndex = -1;
@@ -2575,6 +2583,7 @@
       }
     } catch(e){}
 
+    // === Startup wiring: theme + sentence notebook ui events ===
     function initTheme() {
         const savedTheme = localStorage.getItem('theme');
         if (savedTheme === 'dark') {
@@ -2661,14 +2670,13 @@
     initNotePreviewResize();
     renderNotePreviewSidebar();
 
-    // --- File Handlers ---
+    // === File handlers ===
     
     // Audio
     audioFileInput.addEventListener('change', e => { 
         const file = e.target.files[0];
         if(!file) return;
-        persistSelectedSentenceNote();
-        persistSentenceNotesForCurrentDoc();
+        persistSentenceNotebookBeforeContentSwitch();
         saveToDB('audio', file);
         currentAudioMeta = { name: file.name || 'audio', size: file.size || 0, lastModified: file.lastModified || 0, type: file.type || '' };
         currentAudioKey = buildAudioKey(currentAudioMeta);
@@ -2695,8 +2703,7 @@
       const reader = new FileReader();
       reader.onload = async e => {
         try {
-          persistSelectedSentenceNote();
-          persistSentenceNotesForCurrentDoc();
+          persistSentenceNotebookBeforeContentSwitch();
           const json = validateTranscriptData(JSON.parse(e.target.result));
           saveToDB('transcript', json);
           processTranscript(json);
@@ -3470,7 +3477,7 @@
         return !!(element && element.closest && element.closest('.chunk-en'));
     }
 
-    // === Toggles ===
+    // === UI toggles + sentence notebook view layer ===
     function toggleSidebar() {
         document.body.classList.toggle('sidebar-open');
         toggleSidebarBtn.classList.toggle('active', document.body.classList.contains('sidebar-open'));
@@ -3482,6 +3489,7 @@
         document.documentElement.style.setProperty('--note-preview-height', `${notePreviewHeight}px`);
     }
 
+    // Sentence notebook: item metadata + save feedback
     function formatSentenceNoteItemMeta(item, itemId, isEditing = false) {
         if (isEditing) return 'Editing note...';
         if (notePreviewSavedItemId && notePreviewSavedItemId === itemId) return 'Saved just now';
@@ -3498,6 +3506,7 @@
         }, 1400);
     }
 
+    // Sentence notebook: draft/commit/persist core
     function findSentenceNoteItem(sentenceId, itemId) {
         const record = getSentenceNoteRecord(sentenceId);
         if (!record) return { record: null, item: null, index: -1 };
@@ -3583,6 +3592,7 @@
         renderNotePreviewSidebar();
     }
 
+    // Sentence notebook: rendering + interaction wiring
     function buildSentenceNoteItemElement(sentenceId, item, { isDraft = false } = {}) {
         const wrapper = document.createElement('article');
         wrapper.className = 'sentence-note-item';
@@ -3700,6 +3710,7 @@
         notePreviewListScrollTop = notePreviewList.scrollTop;
     }
 
+    // Sentence notebook: panel visibility + sentence selection
     function toggleNotePreviewSidebar(forceState = null) {
         notePreviewVisible = forceState === null ? !notePreviewVisible : !!forceState;
         try { localStorage.setItem('notePreviewVisible', notePreviewVisible ? 'true' : 'false'); } catch (err) {}
@@ -3737,6 +3748,7 @@
         renderNotePreviewSidebar();
     }
 
+    // Sentence notebook: selection capture + import/export integration
     function getSelectionChunkSentence() {
         if (!isChunkMode || !hasAiChunkData) return null;
         const selection = window.getSelection();
