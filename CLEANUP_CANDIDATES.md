@@ -17,6 +17,7 @@ All applied changes remain conservative and behavior-preserving.
 | Low | Repeated delayed sentence-focus capture callback | `app.js:809-811`, `app.js:2666-2667` | Added helper `scheduleSentenceFocusCapture()` and reused it for transcript `mouseup`/`keyup` hooks. |
 | Low | Repeated input-target guard checks | `app.js:804-807`, `app.js:4360`, `app.js:4408`, `app.js:4445` | Added helper `isInputLikeTarget(target)` and reused it in keydown/keyup/delete-guard branches. |
 | Low | Repeated note-preview empty-state block | `app.js:3708-3714`, `app.js:3672`, `app.js:3680` | Added helper `showNotePreviewEmptyState(message)` to centralize identical empty-state/reset logic. |
+| Low | Repeated `FileReader` boilerplate in import/load handlers | `app.js:813-821`, `app.js:2649-2665`, `app.js:2722-2734`, `app.js:2764-2771`, `app.js:2799-2808`, `app.js:2824-2833`, `app.js:4613-4630`, `app.js:4669-4683` | Added helper `readFileAsText(file, onText)` and replaced repeated local FileReader setup across sentence notes / transcript / notes / visual / chunk / marks imports. |
 
 ## Deferred (should wait for product/UI decision)
 
@@ -32,3 +33,4 @@ All applied changes remain conservative and behavior-preserving.
 - No broad refactor was done.
 - No hidden sentence-note meta logic was removed in this pass.
 - No playback or selection behavior was changed.
+- This round stayed within one local subsystem: import/restore/load-state helper cleanup.

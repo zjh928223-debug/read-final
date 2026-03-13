@@ -810,6 +810,16 @@
         setTimeout(() => { maybeCaptureSentenceFocusPhrase(); }, 0);
     }
 
+    function readFileAsText(file, onText) {
+        if (!file || typeof onText !== 'function') return;
+        const reader = new FileReader();
+        reader.onload = (evt) => {
+            const text = evt && evt.target ? evt.target.result : '';
+            onText(text);
+        };
+        reader.readAsText(file);
+    }
+
     function setSelectedChunkNote(noteId) {
         selectedChunkNoteId = String(noteId || '');
         document.querySelectorAll('.chunk-note-tag.selected').forEach(el => el.classList.remove('selected'));
@@ -2636,10 +2646,9 @@
         importSentenceNotesInput.addEventListener('change', e => {
             const file = e.target.files && e.target.files[0];
             if (!file) return;
-            const reader = new FileReader();
-            reader.onload = evt => {
+            readFileAsText(file, (rawText) => {
                 try {
-                    const data = JSON.parse(evt.target.result);
+                    const data = JSON.parse(rawText);
                     applyImportedSentenceNotesSnapshot(data);
                     showToast('句侧栏笔记已导入', 'success');
                 } catch (err) {
@@ -2649,8 +2658,7 @@
                         showError('SENTENCE_NOTE_IMPORT', err && err.message ? err.message : 'Invalid sentence notebook JSON');
                     }
                 }
-            };
-            reader.readAsText(file);
+            });
             e.target.value = '';
         });
     }
@@ -2706,19 +2714,17 @@
     transcriptFileInput.addEventListener('change', event => {
       const file = event.target.files[0];
       if(!file) return;
-      const reader = new FileReader();
-      reader.onload = async e => {
+      readFileAsText(file, async (rawText) => {
         try {
           persistSentenceNotebookBeforeContentSwitch();
-          const json = validateTranscriptData(JSON.parse(e.target.result));
+          const json = validateTranscriptData(JSON.parse(rawText));
           saveToDB('transcript', json);
           processTranscript(json);
           await switchSentenceNotesDoc(json);
           markFileLoaded(lblTranscript);
           showToast('Transcript loaded', 'success');
         } catch(err) { showError('TRANSCRIPT_PARSE', err && err.message ? err.message : 'Invalid transcript JSON'); }
-      };
-      reader.readAsText(file);
+      });
     });
 
     function processTranscript(json) {
@@ -2753,15 +2759,12 @@
       const file = event.target.files[0];
       if(!file) return;
       if(segments.length === 0) { showError('NOTES_PRECONDITION', 'Please load transcript first'); return; }
-      const reader = new FileReader();
-      reader.onload = e => {
-        const text = e.target.result;
+      readFileAsText(file, (text) => {
         saveToDB('notes', text);
         processNotes(text);
         markFileLoaded(lblNotes);
         showToast('Notes loaded', 'success');
-      };
-      reader.readAsText(file);
+      });
     });
 
     function processNotes(text) {
@@ -2788,17 +2791,15 @@
     visualFileInput.addEventListener('change', event => {
       const file = event.target.files[0];
       if(!file) return;
-      const reader = new FileReader();
-      reader.onload = e => {
+      readFileAsText(file, (rawText) => {
         try {
-          const data = validateVisualData(JSON.parse(e.target.result));
+          const data = validateVisualData(JSON.parse(rawText));
           saveToDB('visual', data);
           processVisual(data);
           markFileLoaded(lblVisual);
           showToast('Visual data loaded', 'success');
         } catch(err) { showError('VISUAL_PARSE', err && err.message ? err.message : 'Invalid visual JSON'); }
-      };
-      reader.readAsText(file);
+      });
     });
 
     function processVisual(data) {
@@ -2816,16 +2817,14 @@
     chunkFileInput.addEventListener('change', event => {
         const file = event.target.files[0];
         if(!file) return;
-        const reader = new FileReader();
-        reader.onload = e => {
+        readFileAsText(file, (rawText) => {
             try {
-                const data = validateChunkData(JSON.parse(e.target.result));
+                const data = validateChunkData(JSON.parse(rawText));
                 saveToDB('chunkData', data); // 保存原始数据
                 processChunkData(data);
                 showToast('AI chunk data loaded', 'success');
             } catch(err) { showError('CHUNK_PARSE', err && err.message ? err.message : 'Invalid chunk JSON'); }
-        };
-        reader.readAsText(file);
+        });
     });
 
     // === 核心修改：处理新旧两种格式的切分数据 ===
@@ -4605,10 +4604,9 @@
         importChunkNotesInput.addEventListener('change', e => {
             const f = e.target.files[0];
             if (!f) return;
-            const reader = new FileReader();
-            reader.onload = evt => {
+            readFileAsText(f, (rawText) => {
                 try {
-                    const data = JSON.parse(evt.target.result);
+                    const data = JSON.parse(rawText);
                     applyImportedChunkNotes(data);
                     saveToDB(getChunkNotesStorageKey(), buildChunkNotesSnapshot());
                     if (hasAiChunkData) {
@@ -4620,8 +4618,7 @@
                 } catch (err) {
                     showError('CHUNK_NOTE_IMPORT', err && err.message ? err.message : 'Invalid notes json');
                 }
-            };
-            reader.readAsText(f);
+            });
             e.target.value = '';
         });
     }
@@ -4665,10 +4662,9 @@
     importMarksInput.addEventListener('change', e => {
         const f = e.target.files[0];
         if(!f) return;
-        const r = new FileReader();
-        r.onload = evt => {
+        readFileAsText(f, (rawText) => {
             try {
-                const arr = validateMarksArray(JSON.parse(evt.target.result), words.length);
+                const arr = validateMarksArray(JSON.parse(rawText), words.length);
                 markedMap.clear();
                 arr.forEach(mark => {
                     if (mark.globalIndex < words.length) markedMap.set(mark.globalIndex, mark);
@@ -4677,8 +4673,7 @@
                 if(isChunkMode) renderChunkMode(); else renderTranscript();
                 showToast('Marks imported', 'success');
             } catch(x){ showError('MARKS_IMPORT', x && x.message ? x.message : 'Invalid marks file'); }
-        };
-        r.readAsText(f);
+        });
     });
 
     exportJsonBtn.addEventListener('click', () => {
