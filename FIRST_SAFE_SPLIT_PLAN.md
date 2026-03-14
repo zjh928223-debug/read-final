@@ -7,7 +7,8 @@ No code changes are executed in this document.
 
 - Candidate A: **Implemented**
 - Candidate B: **Implemented**
-- Candidate C/D: **Not implemented (deferred)**
+- Candidate D (pure subset: `getFirstFileFromEvent` + `readFileAsText`): **Implemented**
+- Candidate C: **Not implemented (deferred)**
 
 ## Scope Guardrails
 

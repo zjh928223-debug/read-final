@@ -601,9 +601,7 @@
         persistSentenceNotebookNow();
     }
 
-    function getFirstFileFromEvent(event) {
-        return event && event.target && event.target.files ? event.target.files[0] : null;
-    }
+    const getFirstFileFromEvent = window.ImportExportSharedHelpers.getFirstFileFromEvent;
 
     function getCurrentAudioFilenameBase(fallback = 'audio') {
         return (currentAudioMeta && currentAudioMeta.name)
@@ -632,15 +630,7 @@
         setTimeout(() => { maybeCaptureSentenceFocusPhrase(); }, 0);
     }
 
-    function readFileAsText(file, onText) {
-        if (!file || typeof onText !== 'function') return;
-        const reader = new FileReader();
-        reader.onload = (evt) => {
-            const text = evt && evt.target ? evt.target.result : '';
-            onText(text);
-        };
-        reader.readAsText(file);
-    }
+    const readFileAsText = window.ImportExportSharedHelpers.readFileAsText;
 
     function setSelectedChunkNote(noteId) {
         selectedChunkNoteId = String(noteId || '');
