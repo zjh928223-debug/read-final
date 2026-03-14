@@ -6,7 +6,8 @@ No code changes are executed in this document.
 ## Implementation Status
 
 - Candidate A: **Implemented**
-- Candidate B/C/D: **Not implemented (deferred)**
+- Candidate B: **Implemented**
+- Candidate C/D: **Not implemented (deferred)**
 
 ## Scope Guardrails
 
