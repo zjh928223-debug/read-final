@@ -531,14 +531,14 @@
             : [];
     }
 
-    function ensureLegacySentenceNotesForDoc(docId) {
-        if (!docId || allSentenceNotesByDoc[docId]) return;
-        return loadFromDB(getLegacySentenceNotesStorageKey()).then((legacy) => {
-            if (isPlainObjectRecord(legacy)) {
-                allSentenceNotesByDoc[docId] = normalizeSentenceNotesScope(legacy);
-            }
-        });
-    }
+    const ensureLegacySentenceNotesForDoc = (docId) => window.SentenceNotesPersistenceUtils.ensureLegacySentenceNotesForDoc(docId, {
+        allSentenceNotesByDoc,
+        loadFromDB,
+        getLegacySentenceNotesStorageKey,
+        isPlainObjectRecord,
+        normalizeSentenceNotesScope,
+        setAllSentenceNotesByDocEntry: (key, value) => { allSentenceNotesByDoc[key] = value; }
+    });
 
     function persistSentenceNotebookNow() {
         persistSelectedSentenceNote();
@@ -573,9 +573,10 @@
         renderNotePreviewSidebar();
     }
 
-    function getCurrentSentenceDocIdForExport() {
-        return currentDocId || buildCurrentSentenceDocId();
-    }
+    const getCurrentSentenceDocIdForExport = () => window.SentenceNotesPersistenceUtils.getCurrentSentenceDocIdForExport(
+        currentDocId,
+        buildCurrentSentenceDocId
+    );
 
     function buildSentenceNotesExportSnapshot() {
         persistSentenceNotebookNow();

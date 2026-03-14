@@ -8,7 +8,7 @@ No code changes are executed in this document.
 - Candidate A: **Implemented**
 - Candidate B: **Implemented**
 - Candidate D (pure subset: `getFirstFileFromEvent` + `readFileAsText`): **Implemented**
-- Candidate C: **Not implemented (deferred)**
+- Candidate C (smallest safe subset: `ensureLegacySentenceNotesForDoc` + `getCurrentSentenceDocIdForExport`): **Implemented**
 
 ## Scope Guardrails
 
