@@ -13,8 +13,31 @@
     reader.readAsText(file);
   }
 
+  function getCurrentAudioFilenameBase(currentAudioMeta, fallback = 'audio') {
+    return (currentAudioMeta && currentAudioMeta.name)
+      ? currentAudioMeta.name.replace(/\.[^.]+$/, '')
+      : fallback;
+  }
+
+  function buildCurrentAudioMetaState(meta, buildAudioKey) {
+    return {
+      currentAudioMeta: meta,
+      currentAudioKey: typeof buildAudioKey === 'function' ? buildAudioKey(meta) : 'default-audio',
+      chunkNoteDraftRestoreDone: false
+    };
+  }
+
+  function markFileLoaded(labelEl, text = '已加载') {
+    if (!labelEl) return;
+    labelEl.classList.add('loaded');
+    labelEl.innerText = text;
+  }
+
   global.ImportExportSharedHelpers = {
     getFirstFileFromEvent,
-    readFileAsText
+    readFileAsText,
+    getCurrentAudioFilenameBase,
+    buildCurrentAudioMetaState,
+    markFileLoaded
   };
 })(window);

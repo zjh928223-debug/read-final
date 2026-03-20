@@ -7,7 +7,7 @@ No code changes are executed in this document.
 
 - Candidate A: **Implemented**
 - Candidate B: **Implemented**
-- Candidate D (pure subset: `getFirstFileFromEvent` + `readFileAsText`): **Implemented**
+- Candidate D (pure subset plus current-audio state builder: `getFirstFileFromEvent` + `readFileAsText` + `getCurrentAudioFilenameBase` + `buildCurrentAudioMetaState` + `markFileLoaded`): **Implemented**
 - Candidate C (smallest safe subset: `ensureLegacySentenceNotesForDoc` + `getCurrentSentenceDocIdForExport`): **Implemented**
 
 ## Scope Guardrails
@@ -128,8 +128,13 @@ From shared helper section:
 - `applyCurrentAudioMeta` mutates key runtime state; should move only with explicit state adapter.
 - `markFileLoaded` is UI-adjacent (DOM class/text), so move only if keeping behavior identical and no styling/event changes.
 
+Implemented refinement:
+- Kept runtime writes in `app.js`, but moved the current-audio state derivation into shared helper `buildCurrentAudioMetaState(meta, buildAudioKey)`.
+- `app.js` still owns the actual assignments to `currentAudioMeta`, `currentAudioKey`, and `chunkNoteDraftRestoreDone`.
+
 ### Dependencies
 - `applyCurrentAudioMeta` depends on `buildAudioKey` and `chunkNoteDraftRestoreDone`.
+- `buildCurrentAudioMetaState` depends only on injected `buildAudioKey`.
 - `markFileLoaded` depends on DOM element references.
 - `readFileAsText` depends on `FileReader`.
 
@@ -146,7 +151,7 @@ From shared helper section:
 2. **Candidate B (`identity-and-storage-keys.js`)**  
    Still low risk, but coupled to global `segments/currentAudioKey`.
 3. **Candidate D (partial only: pure subset)**  
-   Move only `getFirstFileFromEvent` + `readFileAsText` first.
+   Move only `getFirstFileFromEvent` + `readFileAsText` + `getCurrentAudioFilenameBase` + `buildCurrentAudioMetaState` + `markFileLoaded` first.
 4. **Candidate C**  
    Highest coupling in “safe set”; do only after adapter boundaries are agreed.
 

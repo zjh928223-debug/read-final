@@ -1,0 +1,19 @@
+{
+  "name": "read-final",
+  "version": "1.0.0",
+  "description": "Local verification tooling for read-26.html",
+  "main": "app.js",
+  "scripts": {
+    "preview": "http-server . -a 127.0.0.1 -p 4173 -c-1",
+    "verify:read26": "node scripts/read26-load-check.js",
+    "test": "npm run verify:read26"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "devDependencies": {
+    "http-server": "^14.1.1",
+    "playwright": "^1.58.2"
+  }
+}

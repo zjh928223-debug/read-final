@@ -603,23 +603,14 @@
     }
 
     const getFirstFileFromEvent = window.ImportExportSharedHelpers.getFirstFileFromEvent;
-
-    function getCurrentAudioFilenameBase(fallback = 'audio') {
-        return (currentAudioMeta && currentAudioMeta.name)
-            ? currentAudioMeta.name.replace(/\.[^.]+$/, '')
-            : fallback;
-    }
+    const getCurrentAudioFilenameBase = (fallback = 'audio') => window.ImportExportSharedHelpers.getCurrentAudioFilenameBase(currentAudioMeta, fallback);
+    const markFileLoaded = window.ImportExportSharedHelpers.markFileLoaded;
 
     function applyCurrentAudioMeta(meta) {
-        currentAudioMeta = meta;
-        currentAudioKey = buildAudioKey(meta);
-        chunkNoteDraftRestoreDone = false;
-    }
-
-    function markFileLoaded(labelEl, text = '已加载') {
-        if (!labelEl) return;
-        labelEl.classList.add('loaded');
-        labelEl.innerText = text;
+        const nextAudioState = window.ImportExportSharedHelpers.buildCurrentAudioMetaState(meta, buildAudioKey);
+        currentAudioMeta = nextAudioState.currentAudioMeta;
+        currentAudioKey = nextAudioState.currentAudioKey;
+        chunkNoteDraftRestoreDone = nextAudioState.chunkNoteDraftRestoreDone;
     }
 
     function isInputLikeTarget(target) {
