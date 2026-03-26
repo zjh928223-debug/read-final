@@ -202,8 +202,8 @@
       font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif;
       background-color: var(--bg-color);
       background-image: var(--bg-gradient);
-      background-size: 180% 180%;
-      animation: bodyAmbientShift 22s ease-in-out infinite alternate;
+      background-size: cover;
+      animation: none;
       color: var(--text-main);
       margin: 0;
       padding: 0;
@@ -763,12 +763,38 @@
       box-shadow: none;
       backdrop-filter: none;
       -webkit-backdrop-filter: none;
-      transition: background-color var(--glass-duration-fast) var(--glass-ease), color var(--glass-duration-fast) var(--glass-ease);
+      transition: none;
       font-family: 'Segoe UI', sans-serif;
       font-size: 20px; 
       line-height: 1.6;
     }
-    .sentence-active { background-color: color-mix(in srgb, var(--sentence-highlight-bg) 72%, transparent); border-radius: 12px; }
+    .sentence-active {
+      background-color: var(--sentence-highlight-bg);
+      border-radius: 12px;
+      transition: none !important;
+      box-shadow: none !important;
+      background-image: none !important;
+    }
+    body.highlight-sentence-mode .word-highlight {
+      background-color: transparent !important;
+      color: inherit !important;
+      padding: 0 !important;
+      border-radius: 0 !important;
+      box-shadow: none !important;
+    }
+    body.highlight-sentence-mode .marked {
+      text-shadow: none !important;
+    }
+    body.highlight-sentence-mode .sentence-active,
+    body.highlight-sentence-mode .sentence-active * {
+      box-shadow: none !important;
+      text-shadow: none !important;
+      filter: none !important;
+      background-image: none !important;
+    }
+    body.highlight-sentence-mode .has-visual-data:hover {
+      background-color: transparent !important;
+    }
     #transcript-container,
     .transcript-line,
     .chunk-block,

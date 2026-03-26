@@ -48,6 +48,28 @@
         });
     }
 
+    function deleteFromDB(id) {
+        return new Promise((resolve) => {
+            if (!db) { resolve(); return; }
+            const transaction = db.transaction([STORE_NAME], 'readwrite');
+            const store = transaction.objectStore(STORE_NAME);
+            const request = store.delete(id);
+            request.onsuccess = () => resolve();
+            request.onerror = () => resolve();
+        });
+    }
+
+    function clearDBStore() {
+        return new Promise((resolve) => {
+            if (!db) { resolve(); return; }
+            const transaction = db.transaction([STORE_NAME], 'readwrite');
+            const store = transaction.objectStore(STORE_NAME);
+            const request = store.clear();
+            request.onsuccess = () => resolve();
+            request.onerror = () => resolve();
+        });
+    }
+
     function safeParseLocalJSON(key, fallbackValue) {
         try {
             const raw = localStorage.getItem(key);
@@ -1947,6 +1969,10 @@
     
     let highlightMode = 1; 
     let lastActiveSegIndex = -1;
+    let activeWordHighlightEl = null;
+    let activeSentenceEl = null;
+    let activeChunkEl = null;
+    let playbackUiSignature = '';
 
     let markKey = 'm';
     let notesKey = 'n';
@@ -2242,6 +2268,7 @@
 
     // === Startup restore/init flow ===
     initDB().then(async () => {
+        await clearPersistedReaderContentOnStartup();
         // [关键修正] 先加载状态，再恢复 Session (渲染)
         // Restore Manual States FIRST
         const savedManualStates = localStorage.getItem('manualChunkStates');
@@ -2271,7 +2298,6 @@
         if (localStorage.getItem('chunkBgColor')) document.documentElement.style.setProperty('--chunk-active-bg', localStorage.getItem('chunkBgColor'));
         adjustChunkNoteArrowSizeByGap();
         
-        await restoreSession(); // Renders UI
         initStyleEditor(); 
         
         // Update UI buttons based on loaded state
@@ -2353,6 +2379,37 @@
             });
             if (!isChunkMode) renderTranscript();
         }
+    }
+
+    async function clearPersistedChunkSession() {
+        chunkItems = [];
+        hasAiChunkData = false;
+        manualChunkStates = {};
+        selectedSentence = null;
+        lastActiveChunkIndex = -1;
+        lastAiPrevTapChunkIndex = -1;
+        lastAiPrevTapAt = 0;
+        try {
+            localStorage.removeItem('manualChunkStates');
+            localStorage.removeItem('isChunkMode');
+        } catch (e) {}
+        await deleteFromDB('chunkData');
+        await deleteFromDB('marks');
+        toggleChunkBtn.innerText = 'AI切分';
+        if (isChunkMode) {
+            isChunkMode = false;
+        }
+    }
+
+    async function clearPersistedReaderContentOnStartup() {
+        await clearDBStore();
+        try {
+            localStorage.removeItem('manualChunkStates');
+            localStorage.removeItem('isChunkMode');
+            localStorage.removeItem('chunkCnVisible');
+            localStorage.removeItem('chunkCnHoldMode');
+            localStorage.removeItem('chunkNoteVisible');
+        } catch (e) {}
     }
 
     // --- Settings Load ---
@@ -2506,6 +2563,7 @@
         });
         audioPlayer.src = URL.createObjectURL(file);
         markFileLoaded(lblAudio);
+        e.target.value = '';
     });
 
     // Transcript
@@ -2516,12 +2574,14 @@
         try {
           persistSentenceNotebookBeforeContentSwitch();
           const json = validateTranscriptData(JSON.parse(rawText));
+          await clearPersistedChunkSession();
           saveToDB('transcript', json);
           processTranscript(json);
           await switchSentenceNotesDoc(json);
           markFileLoaded(lblTranscript);
           showToast('Transcript loaded', 'success');
         } catch(err) { showError('TRANSCRIPT_PARSE', err && err.message ? err.message : 'Invalid transcript JSON'); }
+        finally { event.target.value = ''; }
       });
     });
 
@@ -2556,12 +2616,13 @@
     notesFileInput.addEventListener('change', event => {
       const file = getFirstFileFromEvent(event);
       if(!file) return;
-      if(segments.length === 0) { showError('NOTES_PRECONDITION', 'Please load transcript first'); return; }
+      if(segments.length === 0) { showError('NOTES_PRECONDITION', 'Please load transcript first'); event.target.value = ''; return; }
       readFileAsText(file, (text) => {
         saveToDB('notes', text);
         processNotes(text);
         markFileLoaded(lblNotes);
         showToast('Notes loaded', 'success');
+        event.target.value = '';
       });
     });
 
@@ -2597,6 +2658,7 @@
           markFileLoaded(lblVisual);
           showToast('Visual data loaded', 'success');
         } catch(err) { showError('VISUAL_PARSE', err && err.message ? err.message : 'Invalid visual JSON'); }
+        finally { event.target.value = ''; }
       });
     });
 
@@ -2618,10 +2680,15 @@
         readFileAsText(file, (rawText) => {
             try {
                 const data = validateChunkData(JSON.parse(rawText));
+                manualChunkStates = {};
+                try {
+                    localStorage.removeItem('manualChunkStates');
+                } catch (e) {}
                 saveToDB('chunkData', data); // 保存原始数据
                 processChunkData(data);
                 showToast('AI chunk data loaded', 'success');
             } catch(err) { showError('CHUNK_PARSE', err && err.message ? err.message : 'Invalid chunk JSON'); }
+            finally { event.target.value = ''; }
         });
     });
 
@@ -2936,6 +3003,9 @@
     
     // 1. Normal Mode Render
     function renderTranscript() {
+      clearPlaybackHighlightState();
+      playbackUiSignature = '';
+      document.body.classList.toggle('highlight-sentence-mode', highlightMode === 2);
       transcriptContainer.innerHTML = '';
       transcriptContainer.classList.remove('chunk-mode');
       lastActiveSegIndex = -1; 
@@ -2977,6 +3047,9 @@
 
     // 2. AI Chunk Mode Render (Modified)
     function renderChunkMode() {
+        clearPlaybackHighlightState();
+        playbackUiSignature = '';
+        document.body.classList.remove('highlight-sentence-mode');
         transcriptContainer.innerHTML = '';
         transcriptContainer.classList.add('chunk-mode');
         lastActiveChunkIndex = -1;
@@ -3918,6 +3991,7 @@
         const txt = ['高亮:关', '高亮:词', '高亮:句'][highlightMode];
         highlightModeBtn.textContent = txt;
         highlightModeBtn.classList.toggle('active', highlightMode !== 0);
+        document.body.classList.toggle('highlight-sentence-mode', highlightMode === 2 && !isChunkMode);
     }
 
     function findChunkIndexByTime(t) {
@@ -3936,33 +4010,57 @@
         return ans;
     }
 
+    function swapActiveClass(nextEl, prevEl, className) {
+        if (prevEl && prevEl !== nextEl) prevEl.classList.remove(className);
+        if (nextEl && nextEl !== prevEl) nextEl.classList.add(className);
+        return nextEl || null;
+    }
+
+    function clearPlaybackHighlightState() {
+        if (activeWordHighlightEl) activeWordHighlightEl.classList.remove('word-highlight');
+        if (activeSentenceEl) activeSentenceEl.classList.remove('sentence-active');
+        if (activeChunkEl) activeChunkEl.classList.remove('chunk-active');
+        activeWordHighlightEl = null;
+        activeSentenceEl = null;
+        activeChunkEl = null;
+    }
+
+    function followPlaybackTarget(el) {
+        if (!el || !autoFollow || userScrollSuppress) return;
+        const container = mainAppArea || transcriptContainer;
+        if (!container || typeof container.getBoundingClientRect !== 'function') {
+            el.scrollIntoView({ behavior: 'auto', block: 'nearest' });
+            return;
+        }
+        const containerRect = container.getBoundingClientRect();
+        const elRect = el.getBoundingClientRect();
+        const margin = Math.max(24, Math.min(120, containerRect.height * 0.2));
+        const fullyVisible =
+            elRect.top >= containerRect.top + margin &&
+            elRect.bottom <= containerRect.bottom - margin;
+        if (fullyVisible) return;
+        const offsetTop = elRect.top - containerRect.top + container.scrollTop;
+        const targetTop = offsetTop - Math.max(0, (container.clientHeight - elRect.height) / 2);
+        container.scrollTo({ top: Math.max(0, targetTop), behavior: 'auto' });
+    }
+
     window.mainUpdateHighlight = function(wordIndex) {
+        const currentTime = audioPlayer.currentTime;
         if (isChunkMode) {
-             const currentTime = audioPlayer.currentTime;
              const chunkIdx = findChunkIndexByTime(currentTime);
-             
-             if (wordIndex !== -1) {
-                document.querySelectorAll('.word-highlight').forEach(el => el.classList.remove('word-highlight'));
-                if (highlightMode === 1) {
-                    const span = document.getElementById(`word-${wordIndex}`);
-                    if (span) span.classList.add('word-highlight');
-                }
-             }
+             const nextWordEl = (highlightMode === 1 && wordIndex !== -1) ? document.getElementById(`word-${wordIndex}`) : null;
+             activeWordHighlightEl = swapActiveClass(nextWordEl, activeWordHighlightEl, 'word-highlight');
+             activeSentenceEl = swapActiveClass(null, activeSentenceEl, 'sentence-active');
 
              if (chunkIdx !== -1) {
                  if (chunkIdx !== lastActiveChunkIndex) {
-                     document.querySelectorAll('.chunk-active').forEach(el => el.classList.remove('chunk-active'));
                      const chunkBlock = document.getElementById(`chunk-${chunkIdx}`);
-                     if (chunkBlock) {
-                         chunkBlock.classList.add('chunk-active');
-                         if (autoFollow && !userScrollSuppress) {
-                             chunkBlock.scrollIntoView({behavior: 'smooth', block: 'center'});
-                         }
-                     }
+                     activeChunkEl = swapActiveClass(chunkBlock, activeChunkEl, 'chunk-active');
+                     followPlaybackTarget(chunkBlock);
                      lastActiveChunkIndex = chunkIdx;
                  }
              } else {
-                 document.querySelectorAll('.chunk-active').forEach(el => el.classList.remove('chunk-active'));
+                 activeChunkEl = swapActiveClass(null, activeChunkEl, 'chunk-active');
                  lastActiveChunkIndex = -1;
              }
              return; 
@@ -3972,39 +4070,34 @@
         if (wordIndex !== -1) {
             currentWordIndex = wordIndex;
         }
+        activeChunkEl = swapActiveClass(null, activeChunkEl, 'chunk-active');
 
         if (highlightMode === 2) {
-            const currentTime = audioPlayer.currentTime;
-            const segIdx = segments.findIndex(s => currentTime >= s.start && currentTime <= s.end);
+            const segIdx = getCurrentSegmentIndex(currentTime);
 
             if (segIdx !== -1) {
                 if (segIdx !== lastActiveSegIndex) {
-                    document.querySelectorAll('.word-highlight').forEach(el => el.classList.remove('word-highlight'));
-                    document.querySelectorAll('.sentence-active').forEach(el => el.classList.remove('sentence-active'));
-                    
+                    activeWordHighlightEl = swapActiveClass(null, activeWordHighlightEl, 'word-highlight');
                     const lineDiv = document.getElementById(`segment-${segIdx}`);
-                    if (lineDiv) lineDiv.classList.add('sentence-active');
-                    if (autoFollow && !userScrollSuppress && lineDiv) {
-                        lineDiv.scrollIntoView({behavior: 'smooth', block: 'center'});
-                    }
+                    activeSentenceEl = swapActiveClass(lineDiv, activeSentenceEl, 'sentence-active');
+                    followPlaybackTarget(lineDiv);
                     lastActiveSegIndex = segIdx;
                 }
             } else {
-                document.querySelectorAll('.sentence-active').forEach(el => el.classList.remove('sentence-active'));
+                activeSentenceEl = swapActiveClass(null, activeSentenceEl, 'sentence-active');
                 lastActiveSegIndex = -1;
             }
             return;
         }
 
-        document.querySelectorAll('.word-highlight').forEach(el => el.classList.remove('word-highlight'));
-        document.querySelectorAll('.sentence-active').forEach(el => el.classList.remove('sentence-active'));
+        activeSentenceEl = swapActiveClass(null, activeSentenceEl, 'sentence-active');
 
         if (highlightMode === 1 && wordIndex !== -1) {
             const span = document.getElementById(`word-${wordIndex}`);
-            if (span) span.classList.add('word-highlight');
-            if (autoFollow && !userScrollSuppress) {
-                if (span) span.scrollIntoView({behavior: 'smooth', block: 'center'});
-            }
+            activeWordHighlightEl = swapActiveClass(span, activeWordHighlightEl, 'word-highlight');
+            followPlaybackTarget(span);
+        } else {
+            activeWordHighlightEl = swapActiveClass(null, activeWordHighlightEl, 'word-highlight');
         }
         lastActiveSegIndex = -1; 
     };
@@ -4024,6 +4117,29 @@
         window.mainUpdateHighlight(idx);
     }
 
+    function getCurrentSegmentIndex(time = audioPlayer.currentTime) {
+        if (!segments.length) return -1;
+        const wordIdx = bsFindActive(time);
+        if (wordIdx !== -1 && words[wordIdx]) return words[wordIdx].segIndex;
+        let lo = 0;
+        let hi = segments.length - 1;
+        let ans = -1;
+        while (lo <= hi) {
+            const mid = (lo + hi) >> 1;
+            if ((segments[mid].start ?? 0) <= time) {
+                ans = mid;
+                lo = mid + 1;
+            } else {
+                hi = mid - 1;
+            }
+        }
+        if (ans === -1) return time < (segments[0].start ?? 0) ? 0 : -1;
+        const seg = segments[ans];
+        const segEnd = seg.end ?? seg.start ?? 0;
+        if (time <= segEnd) return ans;
+        return ans < segments.length - 1 ? ans + 1 : ans;
+    }
+
     function getSegmentCheckpoints(segIndex) {
         if (segIndex < 0 || segIndex >= segments.length) return [];
         const seg = segments[segIndex];
@@ -4040,12 +4156,7 @@
 
     function smartBackward() {
         const cur = audioPlayer.currentTime;
-        let sIdx = segments.findIndex(s => cur >= s.start && cur <= s.end);
-        if (sIdx === -1) {
-             let nextIdx = segments.findIndex(s => s.start > cur);
-             if (nextIdx > 0) sIdx = nextIdx - 1;
-             else if (nextIdx === -1 && segments.length > 0) sIdx = segments.length - 1;
-        }
+        let sIdx = getCurrentSegmentIndex(cur);
         if (sIdx === -1) { audioPlayer.currentTime = 0; forceUpdateUI(0); return; }
 
         let points = getSegmentCheckpoints(sIdx);
@@ -4074,8 +4185,9 @@
 
     function smartForward() {
         const cur = audioPlayer.currentTime;
-        const nextSeg = segments.find(s => s.start > cur + 0.2);
-        if (nextSeg) {
+        const sIdx = getCurrentSegmentIndex(cur);
+        const nextSeg = (sIdx >= 0 && sIdx < segments.length - 1) ? segments[sIdx + 1] : null;
+        if (nextSeg && Number.isFinite(nextSeg.start)) {
             audioPlayer.currentTime = nextSeg.start;
             forceUpdateUI(nextSeg.start);
         }
@@ -4289,13 +4401,7 @@
 
     function jumpPrevSentence() {
         const cur = audioPlayer.currentTime;
-        let sIdx = segments.findIndex(s => cur >= s.start && cur <= s.end);
-        if (sIdx === -1) {
-             for(let i=0; i<segments.length; i++) {
-                 if(segments[i].start > cur) { sIdx = i - 1; break; }
-             }
-             if(sIdx === -1 && segments.length > 0 && cur > segments[segments.length-1].end) sIdx = segments.length - 1;
-        }
+        let sIdx = getCurrentSegmentIndex(cur);
         let targetTime = 0;
         if (sIdx !== -1) {
             const seg = segments[sIdx];
@@ -4311,8 +4417,9 @@
 
     function jumpNextSentence() {
         const cur = audioPlayer.currentTime;
-        const next = segments.find(s => s.start > cur + 0.5);
-        if(next) {
+        const sIdx = getCurrentSegmentIndex(cur);
+        const next = (sIdx >= 0 && sIdx < segments.length - 1) ? segments[sIdx + 1] : null;
+        if(next && Number.isFinite(next.start)) {
             audioPlayer.currentTime = next.start;
             forceUpdateUI(next.start);
         }
@@ -4511,8 +4618,18 @@
     (function(){
       function loop(){
         if(!audioPlayer.paused){
-          const idx = bsFindActive(audioPlayer.currentTime);
-          window.mainUpdateHighlight(idx);
+          const currentTime = audioPlayer.currentTime;
+          const idx = bsFindActive(currentTime);
+          const chunkIdx = isChunkMode ? findChunkIndexByTime(currentTime) : -1;
+          const segIdx = (!isChunkMode && highlightMode === 2)
+            ? getCurrentSegmentIndex(currentTime)
+            : ((!isChunkMode && idx !== -1 && words[idx]) ? words[idx].segIndex : -1);
+          const effectiveWordIdx = (highlightMode === 1 || isChunkMode) ? idx : -1;
+          const signature = `${isChunkMode ? 'chunk' : 'line'}|${highlightMode}|${effectiveWordIdx}|${chunkIdx}|${segIdx}`;
+          if (signature !== playbackUiSignature) {
+            playbackUiSignature = signature;
+            window.mainUpdateHighlight(idx);
+          }
         }
         requestAnimationFrame(loop);
       }
@@ -4606,7 +4723,6 @@
         });
         document.querySelectorAll(buttonSelector).forEach((el) => {
           el.classList.add('glass-button');
-          bindGlassDynamic(el);
         });
       }
 
@@ -4623,7 +4739,6 @@
             }
             if (node.matches && node.matches(buttonSelector)) {
               node.classList.add('glass-button');
-              bindGlassDynamic(node);
             }
             node.querySelectorAll?.(panelSelector).forEach((el) => {
               el.classList.add('glass-panel');
@@ -4631,7 +4746,6 @@
             });
             node.querySelectorAll?.(buttonSelector).forEach((el) => {
               el.classList.add('glass-button');
-              bindGlassDynamic(el);
             });
           }
         }
