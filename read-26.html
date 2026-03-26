@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
@@ -9,41 +9,33 @@
 </head>
 <body>
   
-  <button id="theme-toggle" title="切换深色/浅色模式">🌙</button>
+  <button id="theme-toggle" title="鍒囨崲娣辫壊/娴呰壊妯″紡">馃寵</button>
   <svg id="chunk-note-svg-layer" aria-hidden="true"></svg>
   <div id="chunk-note-probe" class="chunk-note-probe"></div>
   <div id="chunk-note-ctx-menu">
-    <button type="button" id="chunk-note-ctx-add" class="chunk-note-ctx-item">添加备注</button>
+    <button type="button" id="chunk-note-ctx-add" class="chunk-note-ctx-item">娣诲姞澶囨敞</button>
   </div>
 
   <div id="main-app-area">
     <div class="container">
       <div class="controls">
-        <label>音频:</label>
-        <label for="audio-file" class="file-btn" id="lbl-audio">选择音频</label>
+        <label>闊抽:</label>
+        <label for="audio-file" class="file-btn" id="lbl-audio">閫夋嫨闊抽</label>
         <input type="file" id="audio-file" accept="audio/*">
         
-        <label>字幕:</label>
-        <label for="transcript-file" class="file-btn" id="lbl-transcript">选择字幕</label>
+        <label>瀛楀箷:</label>
+        <label for="transcript-file" class="file-btn" id="lbl-transcript">閫夋嫨瀛楀箷</label>
         <input type="file" id="transcript-file" accept=".json">
-        
-        <label>注释:</label>
-        <label for="notes-file" class="file-btn" id="lbl-notes">选择注释</label>
-        <input type="file" id="notes-file" accept=".txt">
-        
-        <label>图解:</label>
-        <label for="visual-file" class="file-btn" id="lbl-visual">选择图解</label>
-        <input type="file" id="visual-file" accept=".json">
       </div>
 
       <audio id="audio-player" controls></audio>
 
       <div class="extra-controls">
         <div class="control-group seek-controls">
-          <button onclick="handleBackwardClick()">⏪ 智能回退</button>
-          <input id="hotkey-backward-input" class="hotkey-input-wide" type="text" value="ArrowLeft" title="设置回退快捷键" />
-          <button onclick="handleForwardClick()">下一句 ⏩</button>
-          <input id="hotkey-forward-input" class="hotkey-input-wide" type="text" value="ArrowRight" title="设置前进快捷键" />
+          <button onclick="handleBackwardClick()">鈴?鏅鸿兘鍥為€€</button>
+          <input id="hotkey-backward-input" class="hotkey-input-wide" type="text" value="ArrowLeft" title="璁剧疆鍥為€€蹇嵎閿? />
+          <button onclick="handleForwardClick()">涓嬩竴鍙?鈴?/button>
+          <input id="hotkey-forward-input" class="hotkey-input-wide" type="text" value="ArrowRight" title="璁剧疆鍓嶈繘蹇嵎閿? />
         </div>
         <div class="control-group speed-controls">
           <button class="speed-btn" data-speed="0.85" onclick="changeSpeed(0.85)">0.85x</button>
@@ -54,174 +46,129 @@
 
       <div class="transcript-header">
         <div class="transcript-actions">
-          <button id="toggle-follow" class="on">跟随：开</button>
+          <button id="toggle-follow" class="on">璺熼殢锛氬紑</button>
           
           <span class="hotkey-box">
-            释义 <input id="hotkey-notes-input" class="hotkey-input" type="text" maxlength="1" value="n" />
+            閲婁箟 <input id="hotkey-notes-input" class="hotkey-input" type="text" maxlength="1" value="n" />
           </span>
 
           <span class="hotkey-box">
-            标记 <input id="hotkey-input" class="hotkey-input" type="text" maxlength="1" value="m" />
+            鏍囪 <input id="hotkey-input" class="hotkey-input" type="text" maxlength="1" value="m" />
           </span>
           
-          <button id="highlight-mode-btn" onclick="cycleHighlightMode()">高亮：单词</button>
+          <button id="highlight-mode-btn" onclick="cycleHighlightMode()">楂樹寒锛氬崟璇?/button>
           
-          <span class="hotkey-box" title="句子高亮底色">
-            句 <input type="color" id="sentence-color-input" class="color-input" value="#e5e7eb">
+          <span class="hotkey-box" title="鍙ュ瓙楂樹寒搴曡壊">
+            鍙?<input type="color" id="sentence-color-input" class="color-input" value="#e5e7eb">
           </span>
-          <span class="hotkey-box" title="单词高亮底色">
-            词 <input type="color" id="highlight-color-input" class="color-input" value="#ffeb3b">
+          <span class="hotkey-box" title="鍗曡瘝楂樹寒搴曡壊">
+            璇?<input type="color" id="highlight-color-input" class="color-input" value="#ffeb3b">
           </span>
 
           <input type="file" id="import-marks-file" accept=".json" style="display: none;" />
-          <button id="import-marks-btn" class="small-btn">导标记</button>
-          <button id="export-json" class="small-btn">存JSON</button>
-          <button id="export-md-all" class="small-btn">存TXT</button>
+          <button id="import-marks-btn" class="small-btn">瀵兼爣璁?/button>
+          <button id="export-json" class="small-btn">瀛楯SON</button>
+          <button id="export-md-all" class="small-btn">瀛楾XT</button>
 
           <input type="file" id="chunk-file" accept=".json" style="display: none;">
-          <button id="toggle-chunk-btn" onclick="toggleChunkMode()">AI切分</button>
-          <button id="btn-load-chunk" class="small-btn" onclick="document.getElementById('chunk-file').click()">导切分</button>
-          <button id="btn-chunk-style" title="调整切分模式样式" style="font-family:serif; font-weight:bold; padding: 3px 8px; margin-right: 2px;" onclick="openChunkStyleModal()">T</button>
+          <button id="toggle-chunk-btn" onclick="toggleChunkMode()">AI鍒囧垎</button>
+          <button id="btn-load-chunk" class="small-btn" onclick="document.getElementById('chunk-file').click()">瀵煎垏鍒?/button>
+          <button id="btn-chunk-style" title="璋冩暣鍒囧垎妯″紡鏍峰紡" style="font-family:serif; font-weight:bold; padding: 3px 8px; margin-right: 2px;" onclick="openChunkStyleModal()">T</button>
           
           <span class="hotkey-box">
-            中 <input id="hotkey-chunk-cn-input" class="hotkey-input" type="text" maxlength="1" value="c" title="AI切分模式下开关中文" />
-            <button id="btn-chunk-cn-hold" class="mini-toggle" title="切换：按住快捷键才显示中文">持续</button>
+            涓?<input id="hotkey-chunk-cn-input" class="hotkey-input" type="text" maxlength="1" value="c" title="AI鍒囧垎妯″紡涓嬪紑鍏充腑鏂? />
+            <button id="btn-chunk-cn-hold" class="mini-toggle" title="鍒囨崲锛氭寜浣忓揩鎹烽敭鎵嶆樉绀轰腑鏂?>鎸佺画</button>
           </span>
 
-          <button id="btn-chunk-focus" class="small-btn" onclick="toggleChunkFocusMode()" title="切换中文显示模式：全局/聚焦" style="padding: 3px 10px; min-width:30px;">全</button>
+          <button id="btn-chunk-focus" class="small-btn" onclick="toggleChunkFocusMode()" title="鍒囨崲涓枃鏄剧ず妯″紡锛氬叏灞€/鑱氱劍" style="padding: 3px 10px; min-width:30px;">鍏?/button>
           
-          <span class="hotkey-box" title="AI切分模式下开关高亮背景(阴影)">
-            影 <input id="hotkey-chunk-shadow-input" class="hotkey-input" type="text" maxlength="1" value="s" />
+          <span class="hotkey-box" title="AI鍒囧垎妯″紡涓嬪紑鍏抽珮浜儗鏅?闃村奖)">
+            褰?<input id="hotkey-chunk-shadow-input" class="hotkey-input" type="text" maxlength="1" value="s" />
           </span>
 
-          <span class="hotkey-box" title="AI切分模式下开关右侧备注">
-            备 <input id="hotkey-chunk-note-input" class="hotkey-input" type="text" maxlength="1" value="x" />
+          <span class="hotkey-box" title="AI鍒囧垎妯″紡涓嬪紑鍏冲彸渚у娉?>
+            澶?<input id="hotkey-chunk-note-input" class="hotkey-input" type="text" maxlength="1" value="x" />
           </span>
           <input type="file" id="import-chunk-notes-file" accept=".json" style="display:none;">
-          <button id="btn-import-chunk-notes" class="small-btn" title="导入备注 JSON">导注</button>
-          <button id="btn-export-chunk-notes" class="small-btn" title="导出备注 JSON">存注</button>
-          <button id="btn-chunk-note-style" title="调整备注样式" style="font-family:serif; font-weight:bold; padding: 3px 8px; margin-right: 2px;" onclick="openChunkNoteStyleModal()">N</button>
-          <input type="file" id="import-sentence-notes-file" accept=".json" style="display:none;">
-          <button id="btn-import-sentence-notes" class="small-btn" title="导入句侧栏笔记 JSON">导句注</button>
-          <button id="btn-export-sentence-notes" class="small-btn" title="导出句侧栏笔记 JSON">存句注</button>
-          <button id="toggle-note-preview-btn" class="small-btn" title="切换右侧阅读研究面板">句侧栏</button>
-          
-          <button id="toggle-sidebar-btn" onclick="toggleSidebar()">图解栏</button>
-          
-          <button id="open-style-editor" title="调整图解字体样式" style="font-family:serif; font-weight:bold; padding: 3px 8px; margin-right: 2px;">T</button>
-          
-          <span class="hotkey-box">
-            图解 <input id="hotkey-sidebar-input" class="hotkey-input" type="text" maxlength="1" value="v" title="开启/关闭侧边栏" />
-          </span>
+          <button id="btn-import-chunk-notes" class="small-btn" title="瀵煎叆澶囨敞 JSON">瀵兼敞</button>
+          <button id="btn-export-chunk-notes" class="small-btn" title="瀵煎嚭澶囨敞 JSON">瀛樻敞</button>
+          <button id="btn-chunk-note-style" title="璋冩暣澶囨敞鏍峰紡" style="font-family:serif; font-weight:bold; padding: 3px 8px; margin-right: 2px;" onclick="openChunkNoteStyleModal()">N</button>
         </div>
       </div>
 
       <div class="reading-shell">
-        <div id="transcript-container">请按顺序加载文件...</div>
-        <aside id="note-preview-sidebar" aria-label="Note preview sidebar">
-          <div id="note-preview-resize-handle" aria-hidden="true"></div>
-          <div id="note-preview-resize-handle-y" aria-hidden="true"></div>
-          <div class="note-preview-sidebar-inner">
-            <p id="note-preview-empty">Click a sentence to view its note here.</p>
-            <div id="note-preview-list" hidden></div>
-          </div>
-        </aside>
+        <div id="transcript-container">璇锋寜椤哄簭鍔犺浇鏂囦欢...</div>
       </div>
     </div>
-  </div>
-
-  <div id="helper-panel">
-    <div id="placeholder" style="padding: 100px 30px; text-align: center; color: var(--text-sub); font-size: 14px;">
-      1. 加载所有文件<br>
-      2. <b>标记(Mark)</b> 目标单词<br>
-      3. 点击<span style="border-bottom:2px solid var(--vocab-indicator-color)">橙色下划线</span>查看
-    </div>
-
-    <div id="info-card">
-        <div class="word-title" id="show-word"></div>
-        <div class="context-box" id="show-context"></div> <div class="meaning-box" id="show-meaning"></div>
-        <div class="not-box" id="show-not"></div>
-        <div class="scene-container" id="scene-list"></div> </div>
-
-    <div id="search-pool"></div>
   </div>
 
   <div class="modal-backdrop" id="modal-backdrop"></div>
   <div id="app-toast" role="status" aria-live="polite"></div>
-  
-  <div id="style-editor-modal">
-      <div class="modal-header">
-          <span class="modal-title">图解样式编辑器</span>
-          <span class="close-modal" onclick="closeStyleEditor()">×</span>
-      </div>
-      <div id="style-controls-container">
-          </div>
-  </div>
-  
+
   <div id="chunk-style-modal">
       <div class="modal-header">
-          <span class="modal-title">AI切分模式样式</span>
-          <span class="close-modal" onclick="closeChunkStyleModal()">×</span>
+          <span class="modal-title">AI鍒囧垎妯″紡鏍峰紡</span>
+          <span class="close-modal" onclick="closeChunkStyleModal()">脳</span>
       </div>
       
       <div class="style-section">
-          <h4>Font Size (字号)</h4>
+          <h4>Font Size (瀛楀彿)</h4>
           <div class="control-row">
-              <span style="font-size:12px; margin-right:4px;">英文</span>
+              <span style="font-size:12px; margin-right:4px;">鑻辨枃</span>
               <input type="number" id="chunk-en-size-input" class="style-input-num" value="20" oninput="updateChunkStyle()"> px
           </div>
           <div class="control-row">
-              <span style="font-size:12px; margin-right:4px;">中文</span>
+              <span style="font-size:12px; margin-right:4px;">涓枃</span>
               <input type="number" id="chunk-cn-size-input" class="style-input-num" value="16" oninput="updateChunkStyle()"> px
           </div>
       </div>
 
       <div class="style-section">
-          <h4>Layout & Color (布局与颜色)</h4>
+          <h4>Layout & Color (甯冨眬涓庨鑹?</h4>
           
           <div class="control-row">
-              <span style="font-size:12px; margin-right:4px; width:50px;">块间距</span>
+              <span style="font-size:12px; margin-right:4px; width:50px;">鍧楅棿璺?/span>
               <input type="number" id="chunk-gap-input" class="style-input-num" value="20" step="1" oninput="updateChunkStyle()"> px
           </div>
 
           <div class="control-row">
-              <span style="font-size:12px; margin-right:4px; width:50px;">中文字色</span>
+              <span style="font-size:12px; margin-right:4px; width:50px;">涓枃瀛楄壊</span>
               <input type="color" id="chunk-cn-color-input" class="color-input" value="#4b5563" oninput="updateChunkStyle()">
           </div>
 
           <div class="control-row">
-              <span style="font-size:12px; margin-right:4px; width:50px;">高亮背景</span>
+              <span style="font-size:12px; margin-right:4px; width:50px;">楂樹寒鑳屾櫙</span>
               <input type="color" id="chunk-bg-color-input" class="color-input" value="#e5e7eb" oninput="updateChunkStyle()">
-              <button class="style-btn-toggle" id="btn-toggle-shadow-manual" onclick="toggleChunkShadowManual()" style="margin-left:5px; font-size:10px;">开关/S</button>
+              <button class="style-btn-toggle" id="btn-toggle-shadow-manual" onclick="toggleChunkShadowManual()" style="margin-left:5px; font-size:10px;">寮€鍏?S</button>
           </div>
       </div>
   </div>
 
   <div id="chunk-note-style-modal">
       <div class="modal-header">
-          <span class="modal-title">备注样式</span>
-          <span class="close-modal" onclick="closeChunkNoteStyleModal()">×</span>
+          <span class="modal-title">澶囨敞鏍峰紡</span>
+          <span class="close-modal" onclick="closeChunkNoteStyleModal()">脳</span>
       </div>
       <div class="style-section">
           <h4>Note Style</h4>
           <div class="control-row">
-              <span style="font-size:12px; margin-right:4px; width:50px;">字号</span>
+              <span style="font-size:12px; margin-right:4px; width:50px;">瀛楀彿</span>
               <input type="number" id="chunk-note-size-input" class="style-input-num" value="14" min="10" max="36" step="1" oninput="updateChunkNoteStyle()"> px
           </div>
           <div class="control-row">
-              <span style="font-size:12px; margin-right:4px; width:50px;">颜色</span>
+              <span style="font-size:12px; margin-right:4px; width:50px;">棰滆壊</span>
               <input type="color" id="chunk-note-color-input" class="color-input" value="#4b5563" oninput="updateChunkNoteStyle()">
           </div>
           <div class="control-row">
-              <span style="font-size:12px; margin-right:4px; width:50px;">宽度</span>
+              <span style="font-size:12px; margin-right:4px; width:50px;">瀹藉害</span>
               <input type="number" id="chunk-note-width-input" class="style-input-num" value="260" min="140" max="1200" step="10" oninput="updateChunkNoteStyle()"> px
           </div>
           <div class="control-row">
-              <span style="font-size:12px; margin-right:4px; width:50px;">高度</span>
+              <span style="font-size:12px; margin-right:4px; width:50px;">楂樺害</span>
               <input type="number" id="chunk-note-min-height-input" class="style-input-num" value="18" min="18" max="360" step="2" oninput="updateChunkNoteStyle()"> px
           </div>
           <div class="control-row">
-              <span style="font-size:12px; margin-right:4px; width:50px;">箭头</span>
+              <span style="font-size:12px; margin-right:4px; width:50px;">绠ご</span>
               <input type="number" id="chunk-note-arrow-size-input" class="style-input-num" value="12" min="6" max="28" step="1" oninput="updateChunkNoteStyle()"> px
           </div>
       </div>
@@ -236,4 +183,10 @@
   <script src="app.js"></script>
 </body>
 </html>
+
+
+
+
+
+
 

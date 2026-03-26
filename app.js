@@ -1,4 +1,4 @@
-    // === Read-order map ===
+﻿    // === Read-order map ===
     // 1) Data layer: validation, identity, storage keys, persistence helpers
     // 2) UI layer: DOM bindings, runtime state, startup wiring
     // 3) Feature layer: import handlers, matching, rendering, interactions
@@ -669,10 +669,10 @@
         const dialog = document.createElement('div');
         dialog.className = 'chunk-note-delete-dialog';
         dialog.innerHTML = `
-          <div class="chunk-note-delete-title">确认删除这个备注？</div>
+          <div class="chunk-note-delete-title">纭鍒犻櫎杩欎釜澶囨敞锛?/div>
           <div class="chunk-note-delete-actions">
-            <button type="button" class="chunk-note-delete-btn danger">删除</button>
-            <button type="button" class="chunk-note-delete-btn">取消</button>
+            <button type="button" class="chunk-note-delete-btn danger">鍒犻櫎</button>
+            <button type="button" class="chunk-note-delete-btn">鍙栨秷</button>
           </div>
         `;
         document.body.appendChild(dialog);
@@ -767,11 +767,11 @@
         const dialog = document.createElement('div');
         dialog.className = 'chunk-note-delete-dialog';
         dialog.innerHTML = `
-          <div class="chunk-note-delete-title">检测到已保存文件，是否覆盖？</div>
+          <div class="chunk-note-delete-title">妫€娴嬪埌宸蹭繚瀛樻枃浠讹紝鏄惁瑕嗙洊锛?/div>
           <div class="chunk-note-export-hint">${fileName || 'chunk_notes.json'}</div>
           <div class="chunk-note-delete-actions">
-            <button type="button" class="chunk-note-delete-btn">另存为</button>
-            <button type="button" class="chunk-note-delete-btn primary">确定覆盖</button>
+            <button type="button" class="chunk-note-delete-btn">鍙﹀瓨涓?/button>
+            <button type="button" class="chunk-note-delete-btn primary">纭畾瑕嗙洊</button>
           </div>
         `;
         document.body.appendChild(dialog);
@@ -1181,7 +1181,7 @@
         const src = String(text || '');
         if (!src) return '';
         if (ctx.measureText(src).width <= maxWidth) return src;
-        const ellipsis = '…';
+        const ellipsis = '...';
         let lo = 0;
         let hi = src.length;
         while (lo < hi) {
@@ -1486,7 +1486,7 @@
             tag.__finishChunkNoteEdit = finish;
         });
         if (dragHandle) {
-            dragHandle.title = '拖拽';
+            dragHandle.title = '鎷栨嫿';
         }
     }
 
@@ -1906,7 +1906,6 @@
     const highlightModeBtn = document.getElementById('highlight-mode-btn');
     const themeToggleBtn = document.getElementById('theme-toggle');
     const toggleSidebarBtn = document.getElementById('toggle-sidebar-btn');
-    const toggleNotePreviewBtn = document.getElementById('toggle-note-preview-btn');
     const toggleChunkBtn = document.getElementById('toggle-chunk-btn'); 
     const chunkCnHoldBtn = document.getElementById('btn-chunk-cn-hold');
     if (chunkCnHoldBtn) {
@@ -1917,7 +1916,7 @@
     const audioFileInput = document.getElementById('audio-file');
     const transcriptFileInput = document.getElementById('transcript-file');
     const notesFileInput = document.getElementById('notes-file');
-    const visualFileInput = document.getElementById('visual-file'); 
+    const visualFileInput = document.getElementById('visual-file');
     const chunkFileInput = document.getElementById('chunk-file'); 
     
     const lblAudio = document.getElementById('lbl-audio');
@@ -1932,7 +1931,7 @@
     const hotkeyNotesInput = document.getElementById('hotkey-notes-input');
     const hotkeyBackwardInput = document.getElementById('hotkey-backward-input');
     const hotkeyForwardInput = document.getElementById('hotkey-forward-input');
-    const hotkeySidebarInput = document.getElementById('hotkey-sidebar-input'); 
+    const hotkeySidebarInput = document.getElementById('hotkey-sidebar-input');
     const hotkeyChunkCnInput = document.getElementById('hotkey-chunk-cn-input'); 
     const hotkeyChunkShadowInput = document.getElementById('hotkey-chunk-shadow-input');
     const hotkeyChunkNoteInput = document.getElementById('hotkey-chunk-note-input');
@@ -1948,12 +1947,12 @@
     const chunkNoteCtxMenu = document.getElementById('chunk-note-ctx-menu');
     const chunkNoteCtxAddBtn = document.getElementById('chunk-note-ctx-add');
     const mainAppArea = document.getElementById('main-app-area');
+    const toggleNotePreviewBtn = document.getElementById('toggle-note-preview-btn');
     const notePreviewSidebar = document.getElementById('note-preview-sidebar');
     const notePreviewResizeHandle = document.getElementById('note-preview-resize-handle');
     const notePreviewResizeHandleY = document.getElementById('note-preview-resize-handle-y');
     const notePreviewEmpty = document.getElementById('note-preview-empty');
     const notePreviewList = document.getElementById('note-preview-list');
-    
     const importMarksBtn = document.getElementById('import-marks-btn');
     const importMarksInput = document.getElementById('import-marks-file');
     const exportJsonBtn = document.getElementById('export-json');
@@ -1991,16 +1990,15 @@
     // === AI Chunk Mode State ===
     let isChunkMode = false;
     let chunkItems = [];
-    let chunkCnVisible = false; // 默认改为 false，以便观察占位效果
-    let chunkCnHoldMode = false; // true=按住快捷键才显示中文
+    let chunkCnVisible = false; // 榛樿鏀逛负 false锛屼互渚胯瀵熷崰浣嶆晥鏋?
+    let chunkCnHoldMode = false; // true=鎸変綇蹇嵎閿墠鏄剧ず涓枃
     try { const _h = localStorage.getItem('chunkCnHoldMode'); if (_h !== null) chunkCnHoldMode = (_h === 'true'); } catch(e) {}
     let isHoldingChunkCn = false;
     let holdPrevChunkCnVisible = null;
     let holdPrevHadFocusClass = null;
     let isChunkShadowOn = true; 
     let chunkCnMode = 'global'; // 'global' or 'focus'
-    let manualChunkStates = {}; // 记录手动状态
-    let lastActiveChunkIndex = -1;
+    let manualChunkStates = {}; // 璁板綍鎵嬪姩鐘舵€?    let lastActiveChunkIndex = -1;
     let lastAiPrevTapChunkIndex = -1;
     let lastAiPrevTapAt = 0;
     let hasAiChunkData = false;
@@ -2044,13 +2042,13 @@
     let chunkPointerDown = null;
     ensureChunkNoteOverlayLayers();
 
-    // === 样式编辑器逻辑 (Style Editor Logic) ===
+    // === 鏍峰紡缂栬緫鍣ㄩ€昏緫 (Style Editor Logic) ===
     const styleSettings = {
-        word: { prefix: '--v-word-', label: 'Word (单词)' },
-        context: { prefix: '--v-context-', label: 'Context (语境)' },
-        meaning: { prefix: '--v-meaning-', label: 'Meaning (释义)' },
-        not: { prefix: '--v-not-', label: 'Not Meaning (非义)' },
-        global: { prefix: '--v-', label: 'Global (全局)' } 
+        word: { prefix: '--v-word-', label: 'Word (鍗曡瘝)' },
+        context: { prefix: '--v-context-', label: 'Context (璇)' },
+        meaning: { prefix: '--v-meaning-', label: 'Meaning (閲婁箟)' },
+        not: { prefix: '--v-not-', label: 'Not Meaning (闈炰箟)' },
+        global: { prefix: '--v-', label: 'Global (鍏ㄥ眬)' } 
     };
     
     const defaultStyles = {
@@ -2073,18 +2071,19 @@
         });
 
         const container = document.getElementById('style-controls-container');
+        if (!container) return;
         container.innerHTML = '';
 
-        container.appendChild(createControlSection('global', '全局布局', [
-            { type: 'number', label: '行间距', prop: 'gap', suffix: 'px' }
+        container.appendChild(createControlSection('global', '鍏ㄥ眬甯冨眬', [
+            { type: 'number', label: 'Gap', prop: 'gap', suffix: 'px' }
         ]));
 
         Object.keys(styleSettings).forEach(key => {
             if(key === 'global') return;
             const def = styleSettings[key];
             const controls = [
-                { type: 'toggle', label: 'B', prop: 'weight', onVal: '900', offVal: '400', title: '加粗' },
-                { type: 'toggle', label: 'I', prop: 'style', onVal: 'italic', offVal: 'normal', title: '斜体' },
+                { type: 'toggle', label: 'B', prop: 'weight', onVal: '900', offVal: '400', title: '鍔犵矖' },
+                { type: 'toggle', label: 'I', prop: 'style', onVal: 'italic', offVal: 'normal', title: '鏂滀綋' },
                 { type: 'color', label: 'Color', prop: 'color' },
                 { type: 'number', label: 'Size', prop: 'size', suffix: 'px' },
                 { type: 'number', label: 'Space', prop: 'spacing', suffix: 'px', step: 0.5 }
@@ -2108,24 +2107,24 @@
             const eyeBtn = document.createElement('button');
             eyeBtn.className = 'style-btn-toggle';
             eyeBtn.style.marginRight = '8px';
-            eyeBtn.title = '显示/隐藏';
+            eyeBtn.title = '鏄剧ず/闅愯棌';
             const displayVar = prefix + 'display';
             let currentDisplay = getComputedStyle(document.documentElement).getPropertyValue(displayVar).trim();
             if(!currentDisplay) currentDisplay = 'block';
 
             const isVisible = currentDisplay !== 'none';
-            eyeBtn.innerText = isVisible ? '👁️' : '🚫';
+            eyeBtn.innerText = isVisible ? 'Show' : 'Hide';
             if (!isVisible) eyeBtn.style.opacity = '0.5';
 
             eyeBtn.onclick = () => {
-                const nowVisible = eyeBtn.innerText === '👁️';
+                const nowVisible = eyeBtn.innerText === 'Show';
                 if (nowVisible) {
                     applyStyle(displayVar, 'none');
-                    eyeBtn.innerText = '🚫';
+                    eyeBtn.innerText = 'Hide';
                     eyeBtn.style.opacity = '0.5';
                 } else {
                     applyStyle(displayVar, 'block');
-                    eyeBtn.innerText = '👁️';
+                    eyeBtn.innerText = 'Show';
                     eyeBtn.style.opacity = '1';
                 }
             };
@@ -2190,15 +2189,15 @@
     }
 
     // Modal Events
-    document.getElementById('open-style-editor').onclick = () => {
-        document.getElementById('modal-backdrop').style.display = 'block';
-        document.getElementById('style-editor-modal').style.display = 'block';
-        initStyleEditor(); 
-    };
-    function closeStyleEditor() {
-        document.getElementById('modal-backdrop').style.display = 'none';
-        document.getElementById('style-editor-modal').style.display = 'none';
+    const openStyleEditorBtn = document.getElementById('open-style-editor');
+    if (openStyleEditorBtn) {
+        openStyleEditorBtn.onclick = () => {
+            document.getElementById('modal-backdrop').style.display = 'block';
+            document.getElementById('style-editor-modal').style.display = 'block';
+            initStyleEditor(); 
+        };
     }
+    function closeStyleEditor() {}
     document.getElementById('modal-backdrop').onclick = () => {
         closeStyleEditor();
         closeChunkStyleModal();
@@ -2269,7 +2268,7 @@
     // === Startup restore/init flow ===
     initDB().then(async () => {
         await clearPersistedReaderContentOnStartup();
-        // [关键修正] 先加载状态，再恢复 Session (渲染)
+        // [鍏抽敭淇] 鍏堝姞杞界姸鎬侊紝鍐嶆仮澶?Session (娓叉煋)
         // Restore Manual States FIRST
         const savedManualStates = localStorage.getItem('manualChunkStates');
         if (savedManualStates) {
@@ -2279,8 +2278,8 @@
         // Restore CN Mode (Focus/Global)
         const savedCnMode = localStorage.getItem('chunkCnMode');
         if (savedCnMode === 'focus') {
-             chunkCnMode = 'focus'; // 设置变量
-             // 按钮UI稍后在 restoreSession 后更新
+             chunkCnMode = 'focus'; // 璁剧疆鍙橀噺
+             // 鎸夐挳UI绋嶅悗鍦?restoreSession 鍚庢洿鏂?
         }
 
         // Restore Shadow State
@@ -2303,7 +2302,7 @@
         // Update UI buttons based on loaded state
         if (chunkCnMode === 'focus') {
              const btn = document.getElementById('btn-chunk-focus');
-             if(btn) { btn.innerText = "聚"; btn.classList.add('active'); }
+             if(btn) { btn.innerText = "聚焦"; btn.classList.add('active'); }
              if(isChunkMode && transcriptContainer) transcriptContainer.classList.add('cn-mode-focus');
         }
 
@@ -2328,7 +2327,7 @@
         const audioBlob = await loadFromDB('audio');
         if (audioBlob) {
             audioPlayer.src = URL.createObjectURL(audioBlob);
-            markFileLoaded(lblAudio, '音频已恢复');
+            markFileLoaded(lblAudio, 'Audio restored');
         }
         const audioMeta = await loadFromDB('audioMeta');
         if (audioMeta && typeof audioMeta === 'object') {
@@ -2343,7 +2342,7 @@
         if (transcriptData) {
             processTranscript(transcriptData);
             await switchSentenceNotesDoc(transcriptData);
-            markFileLoaded(lblTranscript, '字幕已恢复');
+            markFileLoaded(lblTranscript, 'Transcript restored');
         } else {
             await switchSentenceNotesDoc();
         }
@@ -2351,24 +2350,24 @@
         const notesData = await loadFromDB('notes');
         if (notesData) {
             processNotes(notesData);
-            markFileLoaded(lblNotes, '注释已恢复');
+            markFileLoaded(lblNotes, 'Notes restored');
         }
 
         const visualData = await loadFromDB('visual');
         if (visualData) {
             processVisual(visualData);
-            markFileLoaded(lblVisual, '图解已恢复');
+            markFileLoaded(lblVisual, 'Visual restored');
         }
         
         const chunkData = await loadFromDB('chunkData'); 
         if (chunkData) {
-            // 这里我们可能存的是 Raw 数据，也可能是处理过的
-            // 为了安全，如果存的是 raw json，processChunkData 会处理它
-            // 如果存的是处理过的 array，我们可能需要判断。
-            // 简单起见，假设 DB 里存的是 Processed Array，或者 Raw Data。
-            // 由于之前的代码是 processChunkData 负责存，这里我们直接读 raw 重新处理更稳妥？
-            // 不，原来的代码是 saveToDB('chunkData', items)。 items 是处理过的数组吗？
-            // 看之前的 processChunkData，它存的是 items (raw)。
+            // 杩欓噷鎴戜滑鍙兘瀛樼殑鏄?Raw 鏁版嵁锛屼篃鍙兘鏄鐞嗚繃鐨?
+            // 涓轰簡瀹夊叏锛屽鏋滃瓨鐨勬槸 raw json锛宲rocessChunkData 浼氬鐞嗗畠
+            // 濡傛灉瀛樼殑鏄鐞嗚繃鐨?array锛屾垜浠彲鑳介渶瑕佸垽鏂€?
+            // 绠€鍗曡捣瑙侊紝鍋囪 DB 閲屽瓨鐨勬槸 Processed Array锛屾垨鑰?Raw Data銆?
+            // 鐢变簬涔嬪墠鐨勪唬鐮佹槸 processChunkData 璐熻矗瀛橈紝杩欓噷鎴戜滑鐩存帴璇?raw 閲嶆柊澶勭悊鏇寸ǔ濡ワ紵
+            // 涓嶏紝鍘熸潵鐨勪唬鐮佹槸 saveToDB('chunkData', items)銆?items 鏄鐞嗚繃鐨勬暟缁勫悧锛?
+            // 鐪嬩箣鍓嶇殑 processChunkData锛屽畠瀛樼殑鏄?items (raw)銆?
             processChunkData(chunkData); 
         }
         
@@ -2395,7 +2394,7 @@
         } catch (e) {}
         await deleteFromDB('chunkData');
         await deleteFromDB('marks');
-        toggleChunkBtn.innerText = 'AI切分';
+        toggleChunkBtn.innerText = 'AI鍒囧垎';
         if (isChunkMode) {
             isChunkMode = false;
         }
@@ -2416,7 +2415,6 @@
     try {
       if(localStorage.getItem('markKey')) { markKey = localStorage.getItem('markKey').toLowerCase(); hotkeyInput.value = markKey; }
       if(localStorage.getItem('notesKey')) { notesKey = localStorage.getItem('notesKey').toLowerCase(); hotkeyNotesInput.value = notesKey; }
-      if(localStorage.getItem('sidebarKey')) { sidebarKey = localStorage.getItem('sidebarKey').toLowerCase(); hotkeySidebarInput.value = sidebarKey; }
       if(localStorage.getItem('chunkCnKey')) { chunkCnKey = localStorage.getItem('chunkCnKey').toLowerCase(); hotkeyChunkCnInput.value = chunkCnKey; }
       if(localStorage.getItem('chunkShadowKey')) { chunkShadowKey = localStorage.getItem('chunkShadowKey').toLowerCase(); hotkeyChunkShadowInput.value = chunkShadowKey; }
       if(localStorage.getItem('chunkNoteKey')) { chunkNoteKey = localStorage.getItem('chunkNoteKey').toLowerCase(); if (hotkeyChunkNoteInput) hotkeyChunkNoteInput.value = chunkNoteKey; }
@@ -2466,12 +2464,12 @@
         const savedTheme = localStorage.getItem('theme');
         if (savedTheme === 'dark') {
             document.documentElement.setAttribute('data-theme', 'dark');
-            themeToggleBtn.textContent = '☀️';
+            themeToggleBtn.textContent = 'Dark';
             if(!localStorage.getItem('sentenceColor')) sentenceColorInput.value = "#2d3748";
             if(!localStorage.getItem('highlightColor')) highlightColorInput.value = "#b7950b";
         } else {
             document.documentElement.removeAttribute('data-theme');
-            themeToggleBtn.textContent = '🌙';
+            themeToggleBtn.textContent = '馃寵';
         }
     }
     themeToggleBtn.addEventListener('click', () => {
@@ -2482,73 +2480,26 @@
         if (currentTheme === 'dark') {
             document.documentElement.removeAttribute('data-theme');
             localStorage.setItem('theme', 'light');
-            themeToggleBtn.textContent = '🌙';
+            themeToggleBtn.textContent = '馃寵';
             if(!localStorage.getItem('sentenceColor')) sentenceColorInput.value = "#e5e7eb";
             if(!localStorage.getItem('highlightColor')) highlightColorInput.value = "#ffeb3b";
         } else {
             document.documentElement.setAttribute('data-theme', 'dark');
             localStorage.setItem('theme', 'dark');
-            themeToggleBtn.textContent = '☀️';
+            themeToggleBtn.textContent = 'Dark';
             if(!localStorage.getItem('sentenceColor')) sentenceColorInput.value = "#2d3748";
             if(!localStorage.getItem('highlightColor')) highlightColorInput.value = "#b7950b";
         }
         refreshAllChunkNoteVisuals();
     });
     initTheme();
-    if (toggleNotePreviewBtn) {
-        toggleNotePreviewBtn.addEventListener('click', () => toggleNotePreviewSidebar());
-    }
-    if (importSentenceNotesBtn && importSentenceNotesInput) {
-        importSentenceNotesBtn.addEventListener('click', () => importSentenceNotesInput.click());
-        importSentenceNotesInput.addEventListener('change', e => {
-            const file = getFirstFileFromEvent(e);
-            if (!file) return;
-            readFileAsText(file, (rawText) => {
-                try {
-                    const data = JSON.parse(rawText);
-                    applyImportedSentenceNotesSnapshot(data);
-                    showToast('句侧栏笔记已导入', 'success');
-                } catch (err) {
-                    if (err && err.message === 'docId mismatch') {
-                        showError('SENTENCE_NOTE_IMPORT', `当前内容 docId 不匹配，导入已拦截。\ncurrent: ${currentDocId}`);
-                    } else {
-                        showError('SENTENCE_NOTE_IMPORT', err && err.message ? err.message : 'Invalid sentence notebook JSON');
-                    }
-                }
-            });
-            e.target.value = '';
-        });
-    }
-    if (exportSentenceNotesBtn) {
-        exportSentenceNotesBtn.addEventListener('click', () => {
-            const snapshot = buildSentenceNotesExportSnapshot();
-            const filenameBase = getCurrentAudioFilenameBase('document');
-            triggerSentenceNotesDownload(snapshot, `${filenameBase}_sentence_notebook.json`);
-            showToast('句侧栏笔记已导出', 'success');
-        });
-    }
-    if (transcriptContainer) {
-        transcriptContainer.addEventListener('mouseup', scheduleSentenceFocusCapture);
-        transcriptContainer.addEventListener('keyup', scheduleSentenceFocusCapture);
-    }
-    if (notePreviewList) {
-        notePreviewList.addEventListener('scroll', () => {
-            notePreviewListScrollTop = notePreviewList.scrollTop;
-        }, { passive: true });
-        notePreviewList.addEventListener('wheel', (e) => {
-            e.stopPropagation();
-        }, { passive: true });
-    }
-    initNotePreviewResize();
-    renderNotePreviewSidebar();
 
-    // === Import handlers (audio/transcript/notes/visual/chunk/marks) ===
+    // === Import handlers (audio/transcript/chunk/marks) ===
     
     // Audio
     audioFileInput.addEventListener('change', e => { 
         const file = getFirstFileFromEvent(e);
         if(!file) return;
-        persistSentenceNotebookBeforeContentSwitch();
         saveToDB('audio', file);
         applyCurrentAudioMeta({ name: file.name || 'audio', size: file.size || 0, lastModified: file.lastModified || 0, type: file.type || '' });
         chunkNotesFileHandle = null;
@@ -2556,9 +2507,7 @@
         chunkNotesFileName = '';
         closeChunkNoteExportDialog();
         saveToDB('audioMeta', currentAudioMeta);
-        Promise.all([loadChunkNotesForCurrentAudio(), loadSentenceNotesForCurrentAudio()]).then(async () => {
-            await switchSentenceNotesDoc();
-            renderNotePreviewSidebar();
+        loadChunkNotesForCurrentAudio().then(() => {
             if (isChunkMode) renderChunkMode();
         });
         audioPlayer.src = URL.createObjectURL(file);
@@ -2572,12 +2521,10 @@
       if(!file) return;
       readFileAsText(file, async (rawText) => {
         try {
-          persistSentenceNotebookBeforeContentSwitch();
-          const json = validateTranscriptData(JSON.parse(rawText));
+            const json = validateTranscriptData(JSON.parse(rawText));
           await clearPersistedChunkSession();
           saveToDB('transcript', json);
           processTranscript(json);
-          await switchSentenceNotesDoc(json);
           markFileLoaded(lblTranscript);
           showToast('Transcript loaded', 'success');
         } catch(err) { showError('TRANSCRIPT_PARSE', err && err.message ? err.message : 'Invalid transcript JSON'); }
@@ -2605,73 +2552,14 @@
           markedMap.clear();
           rebuildVocabMatching(); 
           if (!isChunkMode) renderTranscript();
-          // 如果已经有切分数据，需要重新处理一遍，因为 segments 变了
+          // 濡傛灉宸茬粡鏈夊垏鍒嗘暟鎹紝闇€瑕侀噸鏂板鐞嗕竴閬嶏紝鍥犱负 segments 鍙樹簡
           if (chunkItems.length > 0) {
-             // 实际上 processChunkData 需要原始数据。
-             // 这里简化：如果切分文件也是通过 DB 恢复的，restoreSession 会调 processChunkData
+             // 瀹為檯涓?processChunkData 闇€瑕佸師濮嬫暟鎹€?
+             // 杩欓噷绠€鍖栵細濡傛灉鍒囧垎鏂囦欢涔熸槸閫氳繃 DB 鎭㈠鐨勶紝restoreSession 浼氳皟 processChunkData
           }
     }
 
-    // Notes
-    notesFileInput.addEventListener('change', event => {
-      const file = getFirstFileFromEvent(event);
-      if(!file) return;
-      if(segments.length === 0) { showError('NOTES_PRECONDITION', 'Please load transcript first'); event.target.value = ''; return; }
-      readFileAsText(file, (text) => {
-        saveToDB('notes', text);
-        processNotes(text);
-        markFileLoaded(lblNotes);
-        showToast('Notes loaded', 'success');
-        event.target.value = '';
-      });
-    });
 
-    function processNotes(text) {
-        text = text.replace(/\r\n/g, '\n');
-        const blocks = text.split(/\n\s*\n/).map(s => s.trim()).filter(s => s);
-        
-        let chineseBlocks = [];
-        blocks.forEach(block => {
-            const lines = block.split('\n').map(l => l.trim()).filter(l => l);
-            const zhLines = lines.filter(l => /[\u4e00-\u9fa5]/.test(l));
-            if (zhLines.length > 0) chineseBlocks.push(zhLines.join('  '));
-            else if (lines.length > 1) chineseBlocks.push(lines[lines.length - 1]);
-        });
-
-        segments.forEach((seg, i) => {
-            if (i < chineseBlocks.length) {
-                seg.translation = chineseBlocks[i]; 
-            }
-        });
-        if (!isChunkMode) renderTranscript();
-    }
-
-    // Visual
-    visualFileInput.addEventListener('change', event => {
-      const file = getFirstFileFromEvent(event);
-      if(!file) return;
-      readFileAsText(file, (rawText) => {
-        try {
-          const data = validateVisualData(JSON.parse(rawText));
-          saveToDB('visual', data);
-          processVisual(data);
-          markFileLoaded(lblVisual);
-          showToast('Visual data loaded', 'success');
-        } catch(err) { showError('VISUAL_PARSE', err && err.message ? err.message : 'Invalid visual JSON'); }
-        finally { event.target.value = ''; }
-      });
-    });
-
-    function processVisual(data) {
-          if (data.vocab_list) {
-            globalVocab = data.vocab_list;
-          } else {
-            globalVocab = Array.isArray(data) ? data : [];
-          }
-          rebuildVocabMatching(); 
-          if(!isChunkMode) renderTranscript();
-          else if(isChunkMode) renderChunkMode(); 
-    }
 
     // Chunk File
     chunkFileInput.addEventListener('change', event => {
@@ -2684,7 +2572,7 @@
                 try {
                     localStorage.removeItem('manualChunkStates');
                 } catch (e) {}
-                saveToDB('chunkData', data); // 保存原始数据
+                saveToDB('chunkData', data); // 淇濆瓨鍘熷鏁版嵁
                 processChunkData(data);
                 showToast('AI chunk data loaded', 'success');
             } catch(err) { showError('CHUNK_PARSE', err && err.message ? err.message : 'Invalid chunk JSON'); }
@@ -2693,7 +2581,7 @@
     });
 
     // === AI chunk alignment/matching pipeline ===
-    // 保留现有策略：新旧格式兼容 + 内容感知 + 双端锚定
+    // 淇濈暀鐜版湁绛栫暐锛氭柊鏃ф牸寮忓吋瀹?+ 鍐呭鎰熺煡 + 鍙岀閿氬畾
     
     function processChunkData(data) {
         if (!segments || segments.length === 0) {
@@ -2703,20 +2591,20 @@
 
         chunkItems = [];
 
-        // 辅助工具：清理文本以便比较 (去标点、转小写)
+        // 杈呭姪宸ュ叿锛氭竻鐞嗘枃鏈互渚挎瘮杈?(鍘绘爣鐐广€佽浆灏忓啓)
         const clean = (s) => (s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 
-        // 句子分词 (用于精确匹配)
+        // 鍙ュ瓙鍒嗚瘝 (鐢ㄤ簬绮剧‘鍖归厤)
         const tokenize = (s) => (s || "").trim().split(/\s+/).map(clean).filter(t => t);
 
-        // 兜底：拿到一个段落可点击的时间范围
+        // 鍏滃簳锛氭嬁鍒颁竴涓钀藉彲鐐瑰嚮鐨勬椂闂磋寖鍥?
         const getSegTimeRange = (seg) => {
             if (seg && typeof seg.start === "number" && typeof seg.end === "number") return [seg.start, seg.end];
             if (seg && seg.words && seg.words.length) return [seg.words[0].start, seg.words[seg.words.length - 1].end];
             return [0, 0];
         };
 
-        // 兜底：对齐失败也不丢块，至少显示 Gemini 的英文和中文
+        // 鍏滃簳锛氬榻愬け璐ヤ篃涓嶄涪鍧楋紝鑷冲皯鏄剧ず Gemini 鐨勮嫳鏂囧拰涓枃
         const pushFallbackChunk = (seg, chunk, segId) => {
             const [st, ed] = getSegTimeRange(seg);
             chunkItems.push({
@@ -2730,7 +2618,7 @@
             });
         };
 
-        // 精确匹配：在整段里找完整短语 (最稳，直接无视 a/b 漂移)
+        // 绮剧‘鍖归厤锛氬湪鏁存閲屾壘瀹屾暣鐭 (鏈€绋筹紝鐩存帴鏃犺 a/b 婕傜Щ)
         const findExactPhrase = (segWords, phraseTokens) => {
             if (!segWords || !segWords.length || !phraseTokens || !phraseTokens.length) return null;
             if (phraseTokens.length > segWords.length) return null;
@@ -2750,7 +2638,7 @@
 
         const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
 
-        // 在指定索引附近寻找目标单词 (用于锚点校准)
+        // 鍦ㄦ寚瀹氱储寮曢檮杩戝鎵剧洰鏍囧崟璇?(鐢ㄤ簬閿氱偣鏍″噯)
         const findMatchIndex = (baseIdx, targetWord, segWords, searchRange) => {
             if (!targetWord || !segWords || !segWords.length) return baseIdx;
             const base = clamp(baseIdx, 0, segWords.length - 1);
@@ -2768,11 +2656,11 @@
             return base;
         };
 
-        // 更大的搜索半径：允许 Gemini 的 a/b 有 10 个词以内的误差
+        // 鏇村ぇ鐨勬悳绱㈠崐寰勶細鍏佽 Gemini 鐨?a/b 鏈?10 涓瘝浠ュ唴鐨勮宸?
         const START_RANGE = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, -1, -2, -3, -4, -5, -6, -7, -8, -9, -10];
         const END_RANGE   = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, -1, -2, -3, -4, -5, -6, -7, -8, -9, -10, -11, -12];
 
-        // 1. 处理新格式
+        // 1. 澶勭悊鏂版牸寮?
         if (data.s && Array.isArray(data.s)) {
             data.s.forEach(segItem => {
                 const segId = segItem.id;
@@ -2783,7 +2671,7 @@
                 segItem.chunks.forEach(chunk => {
                     const segWords = targetSeg && targetSeg.words ? targetSeg.words : null;
 
-                    // 没有词级数据也不丢
+                    // 娌℃湁璇嶇骇鏁版嵁涔熶笉涓?
                     if (!segWords || !segWords.length) {
                         pushFallbackChunk(targetSeg, chunk, segId);
                         return;
@@ -2791,7 +2679,7 @@
 
                     const phraseTokens = tokenize(chunk.en);
 
-                    // 先做整句精确匹配：找到就直接用 (最稳)
+                    // 鍏堝仛鏁村彞绮剧‘鍖归厤锛氭壘鍒板氨鐩存帴鐢?(鏈€绋?
                     const exact = findExactPhrase(segWords, phraseTokens);
 
                     let finalStart = null;
@@ -2801,11 +2689,11 @@
                         finalStart = exact[0];
                         finalEnd = exact[1];
                     } else {
-                        // 锚点校准 (扩大搜索半径)
+                        // 閿氱偣鏍″噯 (鎵╁ぇ鎼滅储鍗婂緞)
                         const a = (typeof chunk.a === "number") ? chunk.a : 0;
                         const b = (typeof chunk.b === "number") ? chunk.b : a;
 
-                        // 同时尝试 0-based 和 1-based 两套坐标，选更靠谱的
+                        // 鍚屾椂灏濊瘯 0-based 鍜?1-based 涓ゅ鍧愭爣锛岄€夋洿闈犺氨鐨?
                         const candidates = [
                             { s: a,   e: b },
                             { s: a-1, e: b-1 }
@@ -2845,7 +2733,7 @@
                         });
 
                         if (best) {
-                            // 如果连首尾词都对不上，就别冒险切错词了，直接走兜底显示原文
+                            // 濡傛灉杩為灏捐瘝閮藉涓嶄笂锛屽氨鍒啋闄╁垏閿欒瘝浜嗭紝鐩存帴璧板厹搴曟樉绀哄師鏂?
                             if (phraseTokens.length && best.score === 0) {
                                 finalStart = null;
                                 finalEnd = null;
@@ -2856,7 +2744,7 @@
                         }
                     }
 
-                    // 最终兜底：任何异常都不丢块
+                    // 鏈€缁堝厹搴曪細浠讳綍寮傚父閮戒笉涓㈠潡
                     if (finalStart === null || finalEnd === null || finalStart > finalEnd) {
                         pushFallbackChunk(targetSeg, chunk, segId);
                         return;
@@ -2888,7 +2776,7 @@
                 });
             });
         }
-        // 2. 处理旧格式
+        // 2. 澶勭悊鏃ф牸寮?
         else {
             const items = Array.isArray(data) ? data : (data.items || []);
             chunkItems = items.map(item => {
@@ -2937,7 +2825,7 @@
         }
 
         hasAiChunkData = chunkItems.length > 0;
-        toggleChunkBtn.innerText = hasAiChunkData ? "AI切分(已就绪)" : "AI切分";
+        toggleChunkBtn.innerText = hasAiChunkData ? "AI鍒囧垎(宸插氨缁?" : "AI鍒囧垎";
         if (isChunkMode) renderChunkMode();
     }
     // === Transcript/chunk context matching logic ===
@@ -3061,7 +2949,7 @@
         }
 
         if (!chunkItems.length) {
-            transcriptContainer.innerHTML = '<div style="padding:20px;text-align:center;">暂无 AI 切分数据，请点击上方“AI切分”加载 JSON。</div>';
+            transcriptContainer.innerHTML = '<div style="padding:20px;text-align:center;">鏆傛棤 AI 鍒囧垎鏁版嵁锛岃鐐瑰嚮涓婃柟鈥淎I鍒囧垎鈥濆姞杞?JSON銆?/div>';
             return;
         }
         adjustChunkNoteArrowSizeByGap();
@@ -3076,7 +2964,7 @@
                 chunkBlock.classList.add('chunk-selected');
             }
             
-            // 如果该句在字典里记录为 true，加上 manual-show 类
+            // 濡傛灉璇ュ彞鍦ㄥ瓧鍏搁噷璁板綍涓?true锛屽姞涓?manual-show 绫?
             if (manualChunkStates[idx]) {
                 chunkBlock.classList.add('manual-show');
             }
@@ -3099,9 +2987,9 @@
             cnDiv.className = 'chunk-cn';
             if (!chunkCnVisible) cnDiv.classList.add('hidden-cn');
             
-            cnDiv.innerText = chunk.ch || " "; // 占位，确保可点
+            cnDiv.innerText = chunk.ch || " "; // 鍗犱綅锛岀‘淇濆彲鐐?
             
-            cnDiv.title = "点击显示/隐藏中文";
+            cnDiv.title = "鐐瑰嚮鏄剧ず/闅愯棌涓枃";
             cnDiv.onclick = (e) => {
                 e.stopPropagation(); 
                 toggleManualChunkState(idx, chunkBlock);
@@ -3232,7 +3120,7 @@
         });
     }
 
-    // 切换单个句块的手动显示状态
+    // 鍒囨崲鍗曚釜鍙ュ潡鐨勬墜鍔ㄦ樉绀虹姸鎬?
     function toggleManualChunkState(index, blockEl) {
         if (manualChunkStates[index]) {
             delete manualChunkStates[index]; 
@@ -3268,21 +3156,6 @@
     function makeSpan(text, index, isCore=false) {
         const s = document.createElement('span');
         s.textContent = text;
-        
-        let hasVisual = false;
-        let vocabData = null;
-
-        if (isCore && vocabMatchMap.has(index)) {
-            const matchInfo = vocabMatchMap.get(index);
-            const isGroupMarked = matchInfo.group.some(idx => markedMap.has(idx));
-
-            if (isGroupMarked) {
-                vocabData = matchInfo.data;
-                hasVisual = true;
-                s.classList.add('has-visual-data');
-                s.title = "点击查看图解: " + vocabData.word;
-            }
-        }
 
         if(isCore) {
             s.id = `word-${index}`;
@@ -3295,12 +3168,6 @@
                 if(w) { 
                     audioPlayer.currentTime = w.start; 
                     forceUpdateUI(w.start);
-                }
-                if (hasVisual) {
-                    if (!document.body.classList.contains('sidebar-open')) {
-                        toggleSidebar(); 
-                    }
-                    updateVisualHelper(vocabData);
                 }
             };
         } else {
@@ -3352,7 +3219,9 @@
     // === UI toggles + sentence notebook view layer ===
     function toggleSidebar() {
         document.body.classList.toggle('sidebar-open');
-        toggleSidebarBtn.classList.toggle('active', document.body.classList.contains('sidebar-open'));
+        if (toggleSidebarBtn) {
+            toggleSidebarBtn.classList.toggle('active', document.body.classList.contains('sidebar-open'));
+        }
         setTimeout(() => window.dispatchEvent(new Event('resize')), 300);
     }
 
@@ -3830,7 +3699,7 @@
         const btn = document.getElementById('btn-chunk-cn-hold');
         if (!btn) return;
         btn.classList.toggle('active', chunkCnHoldMode);
-        btn.innerText = chunkCnHoldMode ? '按住' : '持续';
+        btn.innerText = chunkCnHoldMode ? '鎸変綇' : '鎸佺画';
     }
 
     function toggleChunkCnHoldMode() {
@@ -3846,9 +3715,9 @@
         holdPrevChunkCnVisible = chunkCnVisible;
         const container = document.getElementById('transcript-container');
         holdPrevHadFocusClass = container.classList.contains('cn-mode-focus');
-        // 临时强制聚焦，只显示当前句块的中文
+        // 涓存椂寮哄埗鑱氱劍锛屽彧鏄剧ず褰撳墠鍙ュ潡鐨勪腑鏂?
         if (!holdPrevHadFocusClass) container.classList.add('cn-mode-focus');
-        // 临时显示中文（不写入本地存储）
+        // 涓存椂鏄剧ず涓枃锛堜笉鍐欏叆鏈湴瀛樺偍锛?
         if (!chunkCnVisible) setChunkCnVisible(true, false);
     }
 
@@ -3873,17 +3742,17 @@
 
         if (chunkCnMode === 'global') {
             chunkCnMode = 'focus';
-            btn.innerText = "聚"; // 按钮变文字
-            btn.classList.add('active'); // 按钮变色
-            container.classList.add('cn-mode-focus'); // 添加 CSS 类
+            btn.innerText = "聚焦";
+            btn.classList.add('active'); // 鎸夐挳鍙樿壊
+            container.classList.add('cn-mode-focus'); // 娣诲姞 CSS 绫?
         } else {
             chunkCnMode = 'global';
-            btn.innerText = "全";
+            btn.innerText = "全局";
             btn.classList.remove('active');
             container.classList.remove('cn-mode-focus');
         }
         
-        // 保存状态
+        // 淇濆瓨鐘舵€?
         localStorage.setItem('chunkCnMode', chunkCnMode);
     }
 
@@ -3902,7 +3771,7 @@
     
     function updateShadowBtnText() {
         const btn = document.getElementById('btn-toggle-shadow-manual');
-        if(btn) btn.innerText = isChunkShadowOn ? "显示中 (S)" : "已隐藏 (S)";
+        if(btn) btn.innerText = isChunkShadowOn ? "鏄剧ず涓?(S)" : "宸查殣钘?(S)";
     }
     
     function toggleChunkShadowManual() {
@@ -4148,7 +4017,7 @@
             for (let i = 0; i < seg.words.length - 1; i++) {
                 const w = seg.words[i];
                 const txt = w.word || w.text || '';
-                if (/[.。,，?？!！;；:：]/.test(txt)) points.push(seg.words[i+1].start);
+                if (/[.!?。！？]/.test(txt)) points.push(seg.words[i + 1].start);
             }
         }
         return points;
@@ -4281,10 +4150,6 @@
         else if (lowerKey === notesKey) {
             e.preventDefault();
             toggleCurrentNote(); 
-        }
-        else if (lowerKey === sidebarKey) { 
-            e.preventDefault();
-            toggleSidebar();
         }
         else if (lowerKey === chunkCnKey && isChunkMode) {
             e.preventDefault();
@@ -4449,7 +4314,7 @@
         localStorage.setItem('sentenceColor', e.target.value);
     });
 
-    [hotkeyInput, hotkeyNotesInput, hotkeySidebarInput, hotkeyBackwardInput, hotkeyForwardInput, hotkeyChunkCnInput, hotkeyChunkShadowInput, hotkeyChunkNoteInput].filter(Boolean).forEach(inp => {
+    [hotkeyInput, hotkeyNotesInput, hotkeyBackwardInput, hotkeyForwardInput, hotkeyChunkCnInput, hotkeyChunkShadowInput, hotkeyChunkNoteInput].filter(Boolean).forEach(inp => {
        inp.addEventListener('keydown', e => {
            e.preventDefault();
            const validKey = (e.key.length === 1) ? e.key.toLowerCase() : e.key;
@@ -4457,8 +4322,7 @@
            
            if(inp === hotkeyInput) { markKey = validKey; localStorage.setItem('markKey', markKey); }
            if(inp === hotkeyNotesInput) { notesKey = validKey; localStorage.setItem('notesKey', notesKey); }
-           if(inp === hotkeySidebarInput) { sidebarKey = validKey; localStorage.setItem('sidebarKey', sidebarKey); }
-           if(inp === hotkeyChunkCnInput) { chunkCnKey = validKey; localStorage.setItem('chunkCnKey', chunkCnKey); }
+        if(inp === hotkeyChunkCnInput) { chunkCnKey = validKey; localStorage.setItem('chunkCnKey', chunkCnKey); }
            if(inp === hotkeyChunkShadowInput) { chunkShadowKey = validKey; localStorage.setItem('chunkShadowKey', chunkShadowKey); }
            if(inp === hotkeyChunkNoteInput) { chunkNoteKey = validKey; localStorage.setItem('chunkNoteKey', chunkNoteKey); }
            if(inp === hotkeyBackwardInput) { backwardKey = validKey; localStorage.setItem('backwardKey', backwardKey); }
@@ -4518,7 +4382,7 @@
                         setChunkNoteVisible(true, true);
                         renderChunkMode();
                     }
-                    showToast('备注 JSON 已导入', 'success');
+                    showToast('Chunk notes imported', 'success');
                 } catch (err) {
                     showError('CHUNK_NOTE_IMPORT', err && err.message ? err.message : 'Invalid notes json');
                 }
@@ -4536,14 +4400,14 @@
             try {
                 if (!sameAudioHandle) {
                     await saveChunkNotesAs(snapshot, suggestedName);
-                    showToast('备注已保存', 'success');
+                    showToast('Chunk notes saved', 'success');
                     return;
                 }
                 openChunkNotesExportConfirmDialog(
                     chunkNotesFileName || suggestedName,
                     async () => {
                         await saveChunkNotesAs(snapshot, suggestedName);
-                        showToast('备注已另存', 'success');
+                        showToast('Chunk notes saved as new file', 'success');
                     },
                     async () => {
                         if (!chunkNotesFileHandle) {
@@ -4551,7 +4415,7 @@
                         } else {
                             await writeChunkNotesToHandle(chunkNotesFileHandle, snapshot);
                         }
-                        showToast('备注已覆盖', 'success');
+                        showToast('Chunk notes overwritten', 'success');
                     }
                 );
             } catch (err) {
@@ -4612,7 +4476,7 @@
     toggleFollowBtn.onclick = () => {
         autoFollow = !autoFollow;
         toggleFollowBtn.classList.toggle('on', autoFollow);
-        toggleFollowBtn.innerText = autoFollow ? '跟随：开' : '跟随：关';
+        toggleFollowBtn.innerText = autoFollow ? '璺熼殢锛氬紑' : '璺熼殢锛氬叧';
     };
 
     (function(){
