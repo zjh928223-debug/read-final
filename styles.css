@@ -897,6 +897,112 @@
           inset 0 0 0 1px color-mix(in srgb, rgba(10,132,255,0.40) 74%, transparent),
           0 0 0 1px color-mix(in srgb, rgba(255,255,255,0.08) 60%, transparent);
     }
+    .cloze-quiz-section {
+        margin-top: 22px;
+        padding: 18px 18px 6px;
+        border-radius: 18px;
+        background: color-mix(in srgb, var(--glass-button-bg) 82%, transparent);
+        border: 1px solid var(--border-color);
+    }
+    .cloze-quiz-header h3 {
+        margin: 0 0 8px;
+        font-size: 20px;
+        line-height: 1.2;
+    }
+    .cloze-quiz-header p {
+        margin: 0 0 14px;
+        color: var(--text-secondary);
+        line-height: 1.6;
+    }
+    .cloze-quiz-list {
+        display: grid;
+        gap: 14px;
+    }
+    .cloze-card {
+        padding: 14px 14px 12px;
+        border-radius: 16px;
+        background: color-mix(in srgb, rgba(255,255,255,0.22) 72%, transparent);
+        border: 1px solid color-mix(in srgb, var(--border-color) 74%, transparent);
+    }
+    .cloze-card.correct {
+        border-color: rgba(46, 125, 50, 0.45);
+        background: color-mix(in srgb, rgba(46,125,50,0.12) 72%, transparent);
+    }
+    .cloze-card.wrong {
+        border-color: rgba(198, 40, 40, 0.4);
+        background: color-mix(in srgb, rgba(198,40,40,0.1) 72%, transparent);
+    }
+    .cloze-card-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 8px;
+    }
+    .cloze-index {
+        font-size: 13px;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+    }
+    .cloze-meta {
+        font-size: 12px;
+        color: var(--text-secondary);
+    }
+    .cloze-sentence {
+        font-size: 18px;
+        line-height: 1.7;
+        margin-bottom: 10px;
+        word-break: break-word;
+    }
+    .cloze-answer-row {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        margin-bottom: 10px;
+        flex-wrap: wrap;
+    }
+    .cloze-answer-input {
+        flex: 1 1 240px;
+        min-width: 180px;
+        border-radius: 12px;
+        border: 1px solid var(--border-color);
+        background: rgba(255,255,255,0.72);
+        padding: 10px 12px;
+        font-size: 15px;
+        color: var(--text-main);
+    }
+    .cloze-answer-input:focus {
+        outline: none;
+        border-color: rgba(10,132,255,0.5);
+        box-shadow: 0 0 0 3px rgba(10,132,255,0.12);
+    }
+    .cloze-check-btn {
+        flex: 0 0 auto;
+    }
+    .cloze-result-hint,
+    .cloze-result-ok,
+    .cloze-result-error,
+    .cloze-result-reason {
+        line-height: 1.6;
+    }
+    .cloze-result-hint {
+        color: var(--text-secondary);
+    }
+    .cloze-result-ok {
+        color: #2e7d32;
+        font-weight: 700;
+    }
+    .cloze-result-error {
+        color: #b42318;
+        font-weight: 700;
+    }
+    .cloze-result-reason {
+        margin-top: 4px;
+        color: var(--text-secondary);
+    }
+    [data-theme="dark"] .cloze-answer-input {
+        background: rgba(22, 27, 39, 0.82);
+    }
     .chunk-row {
         display: block;
     }

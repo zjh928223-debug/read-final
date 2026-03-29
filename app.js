@@ -637,7 +637,20 @@
 
     function isInputLikeTarget(target) {
         const tagName = target && target.tagName ? target.tagName : '';
-        return tagName === 'INPUT' || tagName === 'TEXTAREA';
+        if (tagName === 'TEXTAREA') return true;
+        if (tagName !== 'INPUT') return false;
+        const inputType = String(target.type || '').toLowerCase();
+        return !['file', 'color', 'button', 'checkbox', 'radio', 'range'].includes(inputType);
+    }
+
+    function restoreReaderFocus() {
+        const focusTarget = mainAppArea || document.body;
+        if (document.activeElement && typeof document.activeElement.blur === 'function') {
+            try { document.activeElement.blur(); } catch (err) {}
+        }
+        if (focusTarget && typeof focusTarget.focus === 'function') {
+            try { focusTarget.focus({ preventScroll: true }); } catch (err) {}
+        }
     }
 
     function scheduleSentenceFocusCapture() {
@@ -669,10 +682,10 @@
         const dialog = document.createElement('div');
         dialog.className = 'chunk-note-delete-dialog';
         dialog.innerHTML = `
-          <div class="chunk-note-delete-title">纭鍒犻櫎杩欎釜澶囨敞锛?/div>
+          <div class="chunk-note-delete-title">确认删除这个备注？</div>
           <div class="chunk-note-delete-actions">
-            <button type="button" class="chunk-note-delete-btn danger">鍒犻櫎</button>
-            <button type="button" class="chunk-note-delete-btn">鍙栨秷</button>
+            <button type="button" class="chunk-note-delete-btn danger">删除</button>
+            <button type="button" class="chunk-note-delete-btn">取消</button>
           </div>
         `;
         document.body.appendChild(dialog);
@@ -767,11 +780,11 @@
         const dialog = document.createElement('div');
         dialog.className = 'chunk-note-delete-dialog';
         dialog.innerHTML = `
-          <div class="chunk-note-delete-title">妫€娴嬪埌宸蹭繚瀛樻枃浠讹紝鏄惁瑕嗙洊锛?/div>
+          <div class="chunk-note-delete-title">检测到已保存文件，是否覆盖？</div>
           <div class="chunk-note-export-hint">${fileName || 'chunk_notes.json'}</div>
           <div class="chunk-note-delete-actions">
-            <button type="button" class="chunk-note-delete-btn">鍙﹀瓨涓?/button>
-            <button type="button" class="chunk-note-delete-btn primary">纭畾瑕嗙洊</button>
+            <button type="button" class="chunk-note-delete-btn">另存为</button>
+            <button type="button" class="chunk-note-delete-btn primary">确认覆盖</button>
           </div>
         `;
         document.body.appendChild(dialog);
@@ -1918,6 +1931,7 @@
     const notesFileInput = document.getElementById('notes-file');
     const visualFileInput = document.getElementById('visual-file');
     const chunkFileInput = document.getElementById('chunk-file'); 
+    const clozeFileInput = document.getElementById('cloze-file');
     
     const lblAudio = document.getElementById('lbl-audio');
     const lblTranscript = document.getElementById('lbl-transcript');
@@ -1947,6 +1961,9 @@
     const chunkNoteCtxMenu = document.getElementById('chunk-note-ctx-menu');
     const chunkNoteCtxAddBtn = document.getElementById('chunk-note-ctx-add');
     const mainAppArea = document.getElementById('main-app-area');
+    if (mainAppArea && !mainAppArea.hasAttribute('tabindex')) {
+        mainAppArea.setAttribute('tabindex', '-1');
+    }
     const toggleNotePreviewBtn = document.getElementById('toggle-note-preview-btn');
     const notePreviewSidebar = document.getElementById('note-preview-sidebar');
     const notePreviewResizeHandle = document.getElementById('note-preview-resize-handle');
@@ -1957,6 +1974,7 @@
     const importMarksInput = document.getElementById('import-marks-file');
     const exportJsonBtn = document.getElementById('export-json');
     const exportMdAllBtn = document.getElementById('export-md-all');
+    const loadClozeBtn = document.getElementById('btn-load-cloze');
 
     // === Runtime state ===
     let words = [];
@@ -2002,6 +2020,9 @@
     let lastAiPrevTapChunkIndex = -1;
     let lastAiPrevTapAt = 0;
     let hasAiChunkData = false;
+    let clozeItems = [];
+    let hasClozeData = false;
+    let clozeAnswerState = [];
     let chunkNoteVisible = false;
     let chunkNotesMap = {};
     let chunkNoteSaveTimer = null;
@@ -2394,7 +2415,7 @@
         } catch (e) {}
         await deleteFromDB('chunkData');
         await deleteFromDB('marks');
-        toggleChunkBtn.innerText = 'AI鍒囧垎';
+        toggleChunkBtn.innerText = 'AI切分';
         if (isChunkMode) {
             isChunkMode = false;
         }
@@ -2464,12 +2485,12 @@
         const savedTheme = localStorage.getItem('theme');
         if (savedTheme === 'dark') {
             document.documentElement.setAttribute('data-theme', 'dark');
-            themeToggleBtn.textContent = 'Dark';
+            themeToggleBtn.textContent = '☀';
             if(!localStorage.getItem('sentenceColor')) sentenceColorInput.value = "#2d3748";
             if(!localStorage.getItem('highlightColor')) highlightColorInput.value = "#b7950b";
         } else {
             document.documentElement.removeAttribute('data-theme');
-            themeToggleBtn.textContent = '馃寵';
+            themeToggleBtn.textContent = '☀';
         }
     }
     themeToggleBtn.addEventListener('click', () => {
@@ -2480,13 +2501,13 @@
         if (currentTheme === 'dark') {
             document.documentElement.removeAttribute('data-theme');
             localStorage.setItem('theme', 'light');
-            themeToggleBtn.textContent = '馃寵';
+            themeToggleBtn.textContent = '☀';
             if(!localStorage.getItem('sentenceColor')) sentenceColorInput.value = "#e5e7eb";
             if(!localStorage.getItem('highlightColor')) highlightColorInput.value = "#ffeb3b";
         } else {
             document.documentElement.setAttribute('data-theme', 'dark');
             localStorage.setItem('theme', 'dark');
-            themeToggleBtn.textContent = 'Dark';
+            themeToggleBtn.textContent = '☀';
             if(!localStorage.getItem('sentenceColor')) sentenceColorInput.value = "#2d3748";
             if(!localStorage.getItem('highlightColor')) highlightColorInput.value = "#b7950b";
         }
@@ -2513,6 +2534,7 @@
         audioPlayer.src = URL.createObjectURL(file);
         markFileLoaded(lblAudio);
         e.target.value = '';
+        restoreReaderFocus();
     });
 
     // Transcript
@@ -2528,7 +2550,7 @@
           markFileLoaded(lblTranscript);
           showToast('Transcript loaded', 'success');
         } catch(err) { showError('TRANSCRIPT_PARSE', err && err.message ? err.message : 'Invalid transcript JSON'); }
-        finally { event.target.value = ''; }
+        finally { event.target.value = ''; restoreReaderFocus(); }
       });
     });
 
@@ -2537,6 +2559,7 @@
           // Transcript source changed; require re-importing or restoring AI chunk mapping
           hasAiChunkData = false;
           chunkItems = [];
+          resetClozeState();
           words = segments.flatMap(s => s.words || []);
           let gIdx = 0;
           segments.forEach((seg, sIdx) => {
@@ -2569,6 +2592,7 @@
             try {
                 const data = validateChunkData(JSON.parse(rawText));
                 manualChunkStates = {};
+                resetClozeState();
                 try {
                     localStorage.removeItem('manualChunkStates');
                 } catch (e) {}
@@ -2576,9 +2600,146 @@
                 processChunkData(data);
                 showToast('AI chunk data loaded', 'success');
             } catch(err) { showError('CHUNK_PARSE', err && err.message ? err.message : 'Invalid chunk JSON'); }
-            finally { event.target.value = ''; }
+            finally { event.target.value = ''; restoreReaderFocus(); }
         });
     });
+
+    function validateClozeData(data) {
+        if (!Array.isArray(data)) {
+            throw new Error('Cloze JSON must be an array');
+        }
+        return data.map((item, idx) => {
+            if (!item || typeof item !== 'object') {
+                throw new Error(`Question ${idx + 1} is invalid`);
+            }
+            const clozeSentence = String(item.cloze_sentence || '').trim();
+            const targetWord = String(item.target_word || '').trim();
+            if (!clozeSentence || !targetWord) {
+                throw new Error(`Question ${idx + 1} is missing cloze_sentence or target_word`);
+            }
+            return {
+                sourceSentence: String(item.source_sentence || '').trim(),
+                chineseTranslation: String(item.chinese_translation || '').trim(),
+                clozeSentence,
+                targetWord,
+                wordType: String(item.word_type || '').trim(),
+                reasoning: String(item.reasoning || '').trim()
+            };
+        });
+    }
+
+    function resetClozeState() {
+        clozeItems = [];
+        hasClozeData = false;
+        clozeAnswerState = [];
+        if (loadClozeBtn) {
+            loadClozeBtn.classList.remove('active');
+        }
+    }
+
+    function setClozeData(items) {
+        clozeItems = Array.isArray(items) ? items : [];
+        hasClozeData = clozeItems.length > 0;
+        clozeAnswerState = clozeItems.map(() => ({ checked: false, correct: false, userAnswer: '' }));
+        if (loadClozeBtn) {
+            loadClozeBtn.classList.toggle('active', hasClozeData);
+        }
+    }
+
+    function normalizeClozeAnswer(value) {
+        return String(value || '')
+            .trim()
+            .toLowerCase()
+            .replace(/\s+/g, ' ')
+            .replace(/[.,!?;:'"“”‘’()[\]{}]/g, '');
+    }
+
+    function escapeHtml(value) {
+        return String(value || '').replace(/[&<>"']/g, (ch) => ({
+            '&': '&amp;',
+            '<': '&lt;',
+            '>': '&gt;',
+            '"': '&quot;',
+            "'": '&#39;'
+        }[ch]));
+    }
+
+    function buildClozeQuizMarkup() {
+        if (!hasClozeData || !clozeItems.length) return '';
+        const cards = clozeItems.map((item, idx) => {
+            const state = clozeAnswerState[idx] || { checked: false, correct: false, userAnswer: '' };
+            const statusClass = state.checked ? (state.correct ? 'correct' : 'wrong') : 'idle';
+            const resultHtml = !state.checked
+                ? '<div class="cloze-result-hint">填写后点击“检查答案”。</div>'
+                : state.correct
+                    ? `<div class="cloze-result-ok">回答正确。标准答案：<strong>${escapeHtml(item.targetWord)}</strong></div>${item.reasoning ? `<div class="cloze-result-reason">${escapeHtml(item.reasoning)}</div>` : ''}`
+                    : `<div class="cloze-result-error">不匹配。标准答案：<strong>${escapeHtml(item.targetWord)}</strong></div>${item.reasoning ? `<div class="cloze-result-reason">${escapeHtml(item.reasoning)}</div>` : ''}`;
+            const metaHtml = item.wordType ? `<div class="cloze-meta">${escapeHtml(item.wordType)}</div>` : '';
+            return `
+                <section class="cloze-card ${statusClass}" data-cloze-card="${idx}">
+                    <div class="cloze-card-head">
+                        <span class="cloze-index">填空 ${idx + 1}</span>
+                        ${metaHtml}
+                    </div>
+                    <div class="cloze-sentence">${escapeHtml(item.clozeSentence)}</div>
+                    <div class="cloze-answer-row">
+                        <input type="text" class="cloze-answer-input" data-cloze-input="${idx}" value="${escapeHtml(state.userAnswer || '')}" placeholder="输入答案">
+                        <button type="button" class="small-btn cloze-check-btn" data-cloze-check="${idx}">检查答案</button>
+                    </div>
+                    ${resultHtml}
+                </section>
+            `;
+        }).join('');
+
+        return `
+            <section class="cloze-quiz-section" id="cloze-quiz-section">
+                <div class="cloze-quiz-header">
+                    <h3>文章填空</h3>
+                    <p>AI 切分内容读完后，可以直接在这里做题。无论回答对错，都会显示标准答案和解释。</p>
+                </div>
+                <div class="cloze-quiz-list">${cards}</div>
+            </section>
+        `;
+    }
+
+    function handleClozeCheck(index) {
+        const item = clozeItems[index];
+        if (!item) return;
+        const input = transcriptContainer.querySelector(`[data-cloze-input="${index}"]`);
+        const userAnswer = input ? input.value : '';
+        const correct = normalizeClozeAnswer(userAnswer) === normalizeClozeAnswer(item.targetWord);
+        clozeAnswerState[index] = {
+            checked: true,
+            correct,
+            userAnswer
+        };
+        renderChunkMode();
+        const nextInput = transcriptContainer.querySelector(`[data-cloze-input="${index}"]`);
+        if (nextInput) {
+            nextInput.focus();
+            nextInput.setSelectionRange(nextInput.value.length, nextInput.value.length);
+        }
+    }
+
+    if (clozeFileInput) {
+        clozeFileInput.addEventListener('change', event => {
+            const file = getFirstFileFromEvent(event);
+            if (!file) return;
+            readFileAsText(file, (rawText) => {
+                try {
+                    const data = validateClozeData(JSON.parse(rawText));
+                    setClozeData(data);
+                    if (isChunkMode) renderChunkMode();
+                    showToast('Cloze questions loaded', 'success');
+                } catch (err) {
+                    showError('CLOZE_PARSE', err && err.message ? err.message : 'Invalid cloze JSON');
+                } finally {
+                    event.target.value = '';
+                    restoreReaderFocus();
+                }
+            });
+        });
+    }
 
     // === AI chunk alignment/matching pipeline ===
     // 淇濈暀鐜版湁绛栫暐锛氭柊鏃ф牸寮忓吋瀹?+ 鍐呭鎰熺煡 + 鍙岀閿氬畾
@@ -2636,6 +2797,22 @@
             return null;
         };
 
+        const findExactPhraseFromIndex = (wordList, phraseTokens, fromIndex = 0) => {
+            if (!wordList || !wordList.length || !phraseTokens || !phraseTokens.length) return null;
+            if (phraseTokens.length > wordList.length) return null;
+            const wTokens = wordList.map(w => clean((w.word || w.text || "")));
+            const startAt = Math.max(0, Math.min(wordList.length - 1, fromIndex));
+            for (let i = startAt; i <= wTokens.length - phraseTokens.length; i++) {
+                if (wTokens[i] !== phraseTokens[0]) continue;
+                let ok = true;
+                for (let k = 0; k < phraseTokens.length; k++) {
+                    if (wTokens[i + k] !== phraseTokens[k]) { ok = false; break; }
+                }
+                if (ok) return [i, i + phraseTokens.length - 1];
+            }
+            return null;
+        };
+
         const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
 
         // 鍦ㄦ寚瀹氱储寮曢檮杩戝鎵剧洰鏍囧崟璇?(鐢ㄤ簬閿氱偣鏍″噯)
@@ -2662,6 +2839,7 @@
 
         // 1. 澶勭悊鏂版牸寮?
         if (data.s && Array.isArray(data.s)) {
+            let globalWordCursor = 0;
             data.s.forEach(segItem => {
                 const segId = segItem.id;
                 const targetSeg = (segId >= 0 && segId < segments.length) ? segments[segId] : null;
@@ -2689,6 +2867,24 @@
                         finalStart = exact[0];
                         finalEnd = exact[1];
                     } else {
+                        const globalExact = findExactPhraseFromIndex(words, phraseTokens, globalWordCursor);
+                        if (globalExact) {
+                            const matchedWords = words.slice(globalExact[0], globalExact[1] + 1);
+                            if (matchedWords.length) {
+                                chunkItems.push({
+                                    words: matchedWords,
+                                    start: matchedWords[0].start,
+                                    end: matchedWords[matchedWords.length - 1].end,
+                                    ch: chunk.zh || " ",
+                                    rawEn: chunk.en || "",
+                                    isFallback: false,
+                                    segId: Number.isInteger(matchedWords[0].segIndex) ? matchedWords[0].segIndex : segId
+                                });
+                                globalWordCursor = globalExact[1] + 1;
+                                return;
+                            }
+                        }
+
                         // 閿氱偣鏍″噯 (鎵╁ぇ鎼滅储鍗婂緞)
                         const a = (typeof chunk.a === "number") ? chunk.a : 0;
                         const b = (typeof chunk.b === "number") ? chunk.b : a;
@@ -2773,6 +2969,9 @@
                         isFallback: false,
                         segId: segId
                     });
+                    if (chunkWords.length && Number.isFinite(Number(chunkWords[chunkWords.length - 1].globalIndex))) {
+                        globalWordCursor = Math.max(globalWordCursor, Number(chunkWords[chunkWords.length - 1].globalIndex) + 1);
+                    }
                 });
             });
         }
@@ -2825,7 +3024,7 @@
         }
 
         hasAiChunkData = chunkItems.length > 0;
-        toggleChunkBtn.innerText = hasAiChunkData ? "AI鍒囧垎(宸插氨缁?" : "AI鍒囧垎";
+        toggleChunkBtn.innerText = hasAiChunkData ? "AI切分(已就绪)" : "AI切分";
         if (isChunkMode) renderChunkMode();
     }
     // === Transcript/chunk context matching logic ===
@@ -2949,7 +3148,7 @@
         }
 
         if (!chunkItems.length) {
-            transcriptContainer.innerHTML = '<div style="padding:20px;text-align:center;">鏆傛棤 AI 鍒囧垎鏁版嵁锛岃鐐瑰嚮涓婃柟鈥淎I鍒囧垎鈥濆姞杞?JSON銆?/div>';
+            transcriptContainer.innerHTML = '<div style="padding:20px;text-align:center;">暂无 AI 切分数据，请点击上方“AI切分”加载 JSON。</div>';
             return;
         }
         adjustChunkNoteArrowSizeByGap();
@@ -2989,7 +3188,7 @@
             
             cnDiv.innerText = chunk.ch || " "; // 鍗犱綅锛岀‘淇濆彲鐐?
             
-            cnDiv.title = "鐐瑰嚮鏄剧ず/闅愯棌涓枃";
+            cnDiv.title = "点击显示/隐藏中文";
             cnDiv.onclick = (e) => {
                 e.stopPropagation(); 
                 toggleManualChunkState(idx, chunkBlock);
@@ -3021,13 +3220,28 @@
                 const moved = !!(chunkPointerDown && chunkPointerDown.chunkRef === chunkRef && ((Math.abs(e.clientX - chunkPointerDown.x) > 4) || (Math.abs(e.clientY - chunkPointerDown.y) > 4)));
                 chunkPointerDown = null;
                 if (hasActiveTextSelectionWithinChunk() || moved) return;
-                selectSentenceFromChunkTarget(chunkBlock);
                 audioPlayer.currentTime = chunk.start;
                 forceUpdateUI(chunk.start);
+                try { selectSentenceFromChunkTarget(chunkBlock); } catch (err) {}
             };
 
             transcriptContainer.appendChild(chunkBlock);
         });
+        const clozeMarkup = buildClozeQuizMarkup();
+        if (clozeMarkup) {
+            transcriptContainer.insertAdjacentHTML('beforeend', clozeMarkup);
+            transcriptContainer.querySelectorAll('[data-cloze-check]').forEach((btn) => {
+                btn.addEventListener('click', () => handleClozeCheck(Number(btn.dataset.clozeCheck)));
+            });
+            transcriptContainer.querySelectorAll('[data-cloze-input]').forEach((input) => {
+                input.addEventListener('keydown', (event) => {
+                    if (event.key === 'Enter') {
+                        event.preventDefault();
+                        handleClozeCheck(Number(input.dataset.clozeInput));
+                    }
+                });
+            });
+        }
         renderAllChunkNoteTags();
         setChunkNoteVisible(chunkNoteVisible, false);
         tryRestoreChunkNoteDraft();
@@ -3143,7 +3357,7 @@
 
           if(leadTxt) frag.appendChild(makeSpan(leadTxt, -1));
           
-          const coreSpan = makeSpan(coreTxt, word.globalIndex, true);
+          const coreSpan = makeSpan(coreTxt, word.globalIndex, true, word);
           if(markedMap.has(word.globalIndex)) coreSpan.classList.add('marked');
           frag.appendChild(coreSpan);
           
@@ -3153,9 +3367,18 @@
       container.appendChild(frag);
     }
 
-    function makeSpan(text, index, isCore=false) {
+    function makeSpan(text, index, isCore=false, wordMeta=null) {
         const s = document.createElement('span');
         s.textContent = text;
+        if (Number.isFinite(index) && index >= 0) {
+            s.dataset.wordIndex = String(index);
+        }
+        if (wordMeta && Number.isFinite(Number(wordMeta.start))) {
+            s.dataset.wordStart = String(Number(wordMeta.start));
+        }
+        if (wordMeta && Number.isFinite(Number(wordMeta.end))) {
+            s.dataset.wordEnd = String(Number(wordMeta.end));
+        }
 
         if(isCore) {
             s.id = `word-${index}`;
@@ -3163,11 +3386,17 @@
             s.onclick = (e) => { 
                 if (isChunkMode && hasActiveTextSelectionWithinChunk()) return;
                 e.stopPropagation(); 
-                if (isChunkMode) selectSentenceFromChunkTarget(e.currentTarget);
-                const w = words[index];
-                if(w) { 
-                    audioPlayer.currentTime = w.start; 
-                    forceUpdateUI(w.start);
+                const w = Number.isFinite(index) ? words[index] : null;
+                const fallbackStart = Number(s.dataset.wordStart);
+                const targetTime = w && Number.isFinite(Number(w.start))
+                    ? Number(w.start)
+                    : (Number.isFinite(fallbackStart) ? fallbackStart : NaN);
+                if (Number.isFinite(targetTime)) {
+                    audioPlayer.currentTime = targetTime; 
+                    forceUpdateUI(targetTime);
+                }
+                if (isChunkMode) {
+                    try { selectSentenceFromChunkTarget(e.currentTarget); } catch (err) {}
                 }
             };
         } else {
@@ -3176,15 +3405,37 @@
                  s.onclick = (e) => { 
                      if (isChunkMode && hasActiveTextSelectionWithinChunk()) return;
                      e.stopPropagation(); 
-                     if (isChunkMode) selectSentenceFromChunkTarget(e.currentTarget);
-                     audioPlayer.currentTime = words[index].start; 
-                     forceUpdateUI(words[index].start);
+                     const w = Number.isFinite(index) ? words[index] : null;
+                     const fallbackStart = Number(s.dataset.wordStart);
+                     const targetTime = w && Number.isFinite(Number(w.start))
+                        ? Number(w.start)
+                        : (Number.isFinite(fallbackStart) ? fallbackStart : NaN);
+                     if (Number.isFinite(targetTime)) {
+                        audioPlayer.currentTime = targetTime; 
+                        forceUpdateUI(targetTime);
+                     }
+                     if (isChunkMode) {
+                        try { selectSentenceFromChunkTarget(e.currentTarget); } catch (err) {}
+                     }
                  };
                  s.style.cursor = 'pointer';
             }
         }
         return s;
     }
+
+    transcriptContainer.addEventListener('click', (event) => {
+        const span = event.target && event.target.closest ? event.target.closest('span[data-word-start]') : null;
+        if (!span || !transcriptContainer.contains(span)) return;
+        const start = Number(span.dataset.wordStart);
+        if (!Number.isFinite(start)) return;
+        if (isChunkMode && hasActiveTextSelectionWithinChunk()) return;
+        audioPlayer.currentTime = start;
+        forceUpdateUI(start);
+        if (isChunkMode) {
+            try { selectSentenceFromChunkTarget(span); } catch (err) {}
+        }
+    }, true);
 
     function selectSentenceFromChunkTarget(target) {
         if (!isChunkMode || !hasAiChunkData) return false;
@@ -3699,7 +3950,7 @@
         const btn = document.getElementById('btn-chunk-cn-hold');
         if (!btn) return;
         btn.classList.toggle('active', chunkCnHoldMode);
-        btn.innerText = chunkCnHoldMode ? '鎸変綇' : '鎸佺画';
+        btn.innerText = chunkCnHoldMode ? '按住' : '持续';
     }
 
     function toggleChunkCnHoldMode() {
@@ -3771,7 +4022,7 @@
     
     function updateShadowBtnText() {
         const btn = document.getElementById('btn-toggle-shadow-manual');
-        if(btn) btn.innerText = isChunkShadowOn ? "鏄剧ず涓?(S)" : "宸查殣钘?(S)";
+        if(btn) btn.innerText = isChunkShadowOn ? "开关 S" : "开关 S";
     }
     
     function toggleChunkShadowManual() {
@@ -3916,6 +4167,12 @@
     window.mainUpdateHighlight = function(wordIndex) {
         const currentTime = audioPlayer.currentTime;
         if (isChunkMode) {
+             if (wordIndex !== -1) {
+                 currentWordIndex = wordIndex;
+                 if (words[wordIndex] && Number.isInteger(words[wordIndex].segIndex)) {
+                     lastActiveSegIndex = words[wordIndex].segIndex;
+                 }
+             }
              const chunkIdx = findChunkIndexByTime(currentTime);
              const nextWordEl = (highlightMode === 1 && wordIndex !== -1) ? document.getElementById(`word-${wordIndex}`) : null;
              activeWordHighlightEl = swapActiveClass(nextWordEl, activeWordHighlightEl, 'word-highlight');
@@ -4303,6 +4560,7 @@
         saveToDB('marks', arr);
         
         if(isChunkMode) renderChunkMode(); else renderTranscript();
+        forceUpdateUI(audioPlayer.currentTime);
     }
 
     highlightColorInput.addEventListener('input', e => {
@@ -4439,6 +4697,7 @@
                 });
                 saveToDB('marks', arr); 
                 if(isChunkMode) renderChunkMode(); else renderTranscript();
+                forceUpdateUI(audioPlayer.currentTime);
                 showToast('Marks imported', 'success');
             } catch(x){ showError('MARKS_IMPORT', x && x.message ? x.message : 'Invalid marks file'); }
         });
@@ -4476,7 +4735,7 @@
     toggleFollowBtn.onclick = () => {
         autoFollow = !autoFollow;
         toggleFollowBtn.classList.toggle('on', autoFollow);
-        toggleFollowBtn.innerText = autoFollow ? '璺熼殢锛氬紑' : '璺熼殢锛氬叧';
+        toggleFollowBtn.innerText = autoFollow ? '跟随:开' : '跟随:关';
     };
 
     (function(){
