@@ -55,6 +55,10 @@
           <span class="hotkey-box">
             标记 <input id="hotkey-input" class="hotkey-input" type="text" maxlength="1" value="m" />
           </span>
+
+          <span class="hotkey-box" title="开关独立标注释义泡泡">
+            泡 <input id="hotkey-annotation-bubble-input" class="hotkey-input" type="text" maxlength="1" value="b" />
+          </span>
           
           <button id="highlight-mode-btn" onclick="cycleHighlightMode()">高亮:词</button>
           
@@ -69,6 +73,13 @@
           <button id="import-marks-btn" class="small-btn">导标记</button>
           <button id="export-json" class="small-btn">存JSON</button>
           <button id="export-md-all" class="small-btn">存TXT</button>
+          <button id="btn-annotation-generate" class="small-btn" type="button">生成全文注释</button>
+          <button id="btn-annotation-api-settings" class="small-btn" type="button" aria-haspopup="dialog" aria-expanded="false">API设置</button>
+          <span id="annotation-generation-status" class="annotation-generation-status" role="status" aria-live="polite">
+            <span class="annotation-generation-status__label">待命</span>
+            <span class="annotation-generation-status__message">生成入口加载中</span>
+          </span>
+          <div id="annotation-api-settings-panel" class="annotation-api-settings-panel" role="dialog" aria-label="Annotation API Settings" hidden></div>
 
           <input type="file" id="chunk-file" accept=".json" style="display: none;">
           <input type="file" id="cloze-file" accept=".json" style="display: none;">
@@ -182,6 +193,28 @@
   <script src="identity-and-storage-keys.js"></script>
   <script src="import-export-shared-helpers.js"></script>
   <script src="sentence-notes-persistence-utils.js"></script>
+  <script src="cloze-utils.js"></script>
+  <script src="cloze-view-model-helpers.js"></script>
+  <script src="chunk-note-layout-helpers.js"></script>
+  <script src="chunk-note-layout-core.js"></script>
+  <script src="playback-index-helpers.js"></script>
+  <script src="chunk-matching-helpers.js"></script>
+<script src="annotation-bubble.js"></script>
+<script src="annotation-target-source.js"></script>
+  <script src="annotation-generation-diagnostics.js"></script>
+  <script src="annotation-generation-diagnostics-records.js"></script>
+  <script src="annotation-generation-diff.js"></script>
+  <script src="annotation-block-planner.js"></script>
+  <script src="annotation-prompt-builder.js"></script>
+  <script src="annotation-api-config.js"></script>
+  <script src="annotation-api-settings-ui.js"></script>
+  <script src="annotation-api-client.js"></script>
+  <script src="annotation-generation-progress-store.js"></script>
+  <script src="annotation-generation-storage.js"></script>
+  <script src="annotation-generation-controller.js"></script>
+  <script src="annotation-generated-result-store.js"></script>
+  <script src="annotation-click-resolver.js"></script>
+  <script src="annotation-generation-entry-ui.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

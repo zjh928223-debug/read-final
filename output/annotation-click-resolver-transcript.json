@@ -1,0 +1,27 @@
+﻿{
+  "segments": [
+    {
+      "text": "The **vast desert** was silent.",
+      "start": 0,
+      "end": 3,
+      "words": [
+        { "word": "The", "start": 0, "end": 0.4 },
+        { "word": "vast", "start": 0.4, "end": 0.9 },
+        { "word": "desert", "start": 0.9, "end": 1.5 },
+        { "word": "was", "start": 1.5, "end": 2.1 },
+        { "word": "silent", "start": 2.1, "end": 3 }
+      ]
+    },
+    {
+      "text": "A normal line follows.",
+      "start": 3,
+      "end": 5,
+      "words": [
+        { "word": "A", "start": 3, "end": 3.2 },
+        { "word": "normal", "start": 3.2, "end": 3.8 },
+        { "word": "line", "start": 3.8, "end": 4.3 },
+        { "word": "follows", "start": 4.3, "end": 5 }
+      ]
+    }
+  ]
+}

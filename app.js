@@ -112,6 +112,47 @@
         validateMarksArray
     } = window.DataUtils;
     const validateTranscriptData = (json) => window.DataUtils.validateTranscriptData(json, segments);
+    const {
+        validateClozeData,
+        normalizeClozeAnswer,
+        escapeHtml
+    } = window.ClozeUtils;
+    const {
+        createInitialClozeAnswerState,
+        buildClozeQuizViewModel
+    } = window.ClozeViewModelHelpers;
+    const {
+        getChunkNoteWrapTokens: getChunkNoteWrapTokensHelper,
+        splitTokenToFitWidth: splitTokenToFitWidthHelper,
+        wrapChunkNoteTextForCanvas: wrapChunkNoteTextForCanvasHelper,
+        truncateCanvasLine: truncateCanvasLineHelper
+    } = window.ChunkNoteLayoutHelpers;
+    const {
+        buildEmptyChunkNoteLayoutResult,
+        buildChunkNoteLayoutResult
+    } = window.ChunkNoteLayoutCore;
+    const {
+        findChunkIndexByTime: findChunkIndexByTimeHelper,
+        bsFindActive: bsFindActiveHelper,
+        getCurrentSegmentIndex: getCurrentSegmentIndexHelper,
+        getSegmentCheckpoints: getSegmentCheckpointsHelper
+    } = window.PlaybackIndexHelpers;
+    const {
+        clamp: clampHelper,
+        cleanText: cleanTextHelper,
+        tokenizeText: tokenizeTextHelper,
+        findExactMatchRange: findExactMatchRangeHelper,
+        findExactMatch: findExactMatchHelper,
+        adjustIndex: adjustIndexHelper,
+        scoreMatchCandidate: scoreMatchCandidateHelper,
+        normalizeChunkCandidateBounds: normalizeChunkCandidateBoundsHelper,
+        buildChunkCandidateVariants: buildChunkCandidateVariantsHelper,
+        buildChunkMatchWindow: buildChunkMatchWindowHelper,
+        clampChunkMatchCandidate: clampChunkMatchCandidateHelper,
+        buildChunkCandidateEndWindow: buildChunkCandidateEndWindowHelper,
+        getChunkCandidateBoundaryWords: getChunkCandidateBoundaryWordsHelper,
+        normalizeChunkMatchCandidate: normalizeChunkMatchCandidateHelper
+    } = window.ChunkMatchingHelpers;
 
     // === Identity/storage key helpers (extracted to identity-and-storage-keys.js) ===
     const buildAudioKey = window.IdentityStorageKeys.buildAudioKey;
@@ -236,17 +277,12 @@
             return { fontSize: fs, lineHeight, lines, fits: totalH <= maxTextH, totalH };
         };
         if (!text) {
-            return {
-                fontSize: preferredFs,
-                lineHeight: Math.max(12, Math.round(preferredFs * 1.24)),
-                lines: [''],
-                fits: true,
-                valid: true,
+            return buildEmptyChunkNoteLayoutResult(preferredFs, {
                 padX,
                 padY,
                 maxTextW,
                 maxTextH
-            };
+            });
         }
         let best = makeLayout(preferredFs);
         if (!best.fits) {
@@ -265,14 +301,12 @@
             }
             best = lastFit || makeLayout(minFs);
         }
-        return {
-            ...best,
-            valid: best.fits,
+        return buildChunkNoteLayoutResult(best, {
             padX,
             padY,
             maxTextW,
             maxTextH
-        };
+        });
     }
 
     function canChunkNoteTextFitMinReadable(note, width, height) {
@@ -1049,6 +1083,25 @@
         return { minW, preferredW, minH, margin };
     }
 
+    function getChunkNoteContentBoxSize(tag) {
+        if (!tag) return null;
+        const styles = getComputedStyle(tag);
+        const width = parseFloat(styles.width);
+        const height = parseFloat(styles.height);
+        if (Number.isFinite(width) && Number.isFinite(height)) {
+            return { width, height };
+        }
+        const rect = tag.getBoundingClientRect();
+        const paddingX = (parseFloat(styles.paddingLeft) || 0) + (parseFloat(styles.paddingRight) || 0);
+        const paddingY = (parseFloat(styles.paddingTop) || 0) + (parseFloat(styles.paddingBottom) || 0);
+        const borderX = (parseFloat(styles.borderLeftWidth) || 0) + (parseFloat(styles.borderRightWidth) || 0);
+        const borderY = (parseFloat(styles.borderTopWidth) || 0) + (parseFloat(styles.borderBottomWidth) || 0);
+        return {
+            width: Math.max(0, rect.width - paddingX - borderX),
+            height: Math.max(0, rect.height - paddingY - borderY)
+        };
+    }
+
     function ensureChunkNoteLayout(note, sourceRect, tagRect = null) {
         const { minW, preferredW, minH, margin } = getChunkNoteLayoutBase();
         const areaW = mainAppArea ? Math.max(mainAppArea.clientWidth, mainAppArea.scrollWidth) : window.innerWidth;
@@ -1144,66 +1197,19 @@
     }
 
     function getChunkNoteWrapTokens(text) {
-        const t = String(text || '');
-        if (!t) return [];
-        // Keep whitespaces as tokens and split CJK/continuous text into chars for better vertical fitting.
-        if (/\s/.test(t)) return t.split(/(\s+)/).filter(Boolean);
-        return Array.from(t);
+        return getChunkNoteWrapTokensHelper(text);
     }
 
     function splitTokenToFitWidth(ctx, token, maxWidth) {
-        if (!token) return [''];
-        if (ctx.measureText(token).width <= maxWidth) return [token];
-        const parts = [];
-        let buf = '';
-        for (const ch of Array.from(token)) {
-            const candidate = buf + ch;
-            if (buf && ctx.measureText(candidate).width > maxWidth) {
-                parts.push(buf);
-                buf = ch;
-            } else {
-                buf = candidate;
-            }
-        }
-        if (buf) parts.push(buf);
-        return parts.length ? parts : [token];
+        return splitTokenToFitWidthHelper(ctx, token, maxWidth);
     }
 
     function wrapChunkNoteTextForCanvas(ctx, text, maxWidth) {
-        const tokens = getChunkNoteWrapTokens(text);
-        if (!tokens.length) return [''];
-        const lines = [];
-        let line = '';
-        tokens.forEach((tkRaw) => {
-            const tkParts = splitTokenToFitWidth(ctx, tkRaw, maxWidth);
-            tkParts.forEach((tk) => {
-                const candidate = line + tk;
-                if (!line || ctx.measureText(candidate).width <= maxWidth) {
-                    line = candidate;
-                } else {
-                    lines.push(line);
-                    line = tk.trimStart();
-                }
-            });
-        });
-        if (line) lines.push(line);
-        return lines.length ? lines : [''];
+        return wrapChunkNoteTextForCanvasHelper(ctx, text, maxWidth);
     }
 
     function truncateCanvasLine(ctx, text, maxWidth) {
-        const src = String(text || '');
-        if (!src) return '';
-        if (ctx.measureText(src).width <= maxWidth) return src;
-        const ellipsis = '...';
-        let lo = 0;
-        let hi = src.length;
-        while (lo < hi) {
-            const mid = Math.ceil((lo + hi) / 2);
-            const candidate = src.slice(0, mid) + ellipsis;
-            if (ctx.measureText(candidate).width <= maxWidth) lo = mid;
-            else hi = mid - 1;
-        }
-        return src.slice(0, Math.max(0, lo)) + ellipsis;
+        return truncateCanvasLineHelper(ctx, text, maxWidth);
     }
 
     function renderChunkNoteImage(tag, note) {
@@ -1943,6 +1949,7 @@
     
     const hotkeyInput = document.getElementById('hotkey-input');
     const hotkeyNotesInput = document.getElementById('hotkey-notes-input');
+    const hotkeyAnnotationBubbleInput = document.getElementById('hotkey-annotation-bubble-input');
     const hotkeyBackwardInput = document.getElementById('hotkey-backward-input');
     const hotkeyForwardInput = document.getElementById('hotkey-forward-input');
     const hotkeySidebarInput = document.getElementById('hotkey-sidebar-input');
@@ -1974,6 +1981,10 @@
     const importMarksInput = document.getElementById('import-marks-file');
     const exportJsonBtn = document.getElementById('export-json');
     const exportMdAllBtn = document.getElementById('export-md-all');
+    const annotationGenerateBtn = document.getElementById('btn-annotation-generate');
+    const annotationApiSettingsBtn = document.getElementById('btn-annotation-api-settings');
+    const annotationApiSettingsPanel = document.getElementById('annotation-api-settings-panel');
+    const annotationGenerationStatusEl = document.getElementById('annotation-generation-status');
     const loadClozeBtn = document.getElementById('btn-load-cloze');
 
     // === Runtime state ===
@@ -1993,6 +2004,7 @@
 
     let markKey = 'm';
     let notesKey = 'n';
+    let annotationBubbleKey = 'b';
     let sidebarKey = 'v';
     let chunkCnKey = 'c'; 
     let chunkShadowKey = 's'; 
@@ -2336,6 +2348,8 @@
         if (savedNoteVisible !== null) chunkNoteVisible = savedNoteVisible === 'true';
         setChunkNoteVisible(chunkNoteVisible, false);
         updateChunkCnHoldBtn();
+
+        await restoreSession();
         
         if (savedChunkMode) {
             setTimeout(() => {
@@ -2345,6 +2359,11 @@
     });
 
     async function restoreSession() {
+        emitAnnotationDiagnostics('app.restore_session_start', {
+            scope: getAnnotationGenerationScope(),
+            currentAudioKey,
+            currentDocId
+        });
         const audioBlob = await loadFromDB('audio');
         if (audioBlob) {
             audioPlayer.src = URL.createObjectURL(audioBlob);
@@ -2362,7 +2381,20 @@
         const transcriptData = await loadFromDB('transcript');
         if (transcriptData) {
             processTranscript(transcriptData);
+            emitAnnotationDiagnostics('app.restore_transcript_processed', {
+                scope: getAnnotationGenerationScope(),
+                currentAudioKey,
+                currentDocId,
+                derivedDocId: buildCurrentSentenceDocId(transcriptData),
+                segmentCount: Array.isArray(transcriptData && transcriptData.segments) ? transcriptData.segments.length : 0
+            });
             await switchSentenceNotesDoc(transcriptData);
+            emitAnnotationDiagnostics('app.restore_scope_updated', {
+                scope: getAnnotationGenerationScope(),
+                currentAudioKey,
+                currentDocId
+            });
+            scheduleGeneratedAnnotationIndexRefresh();
             markFileLoaded(lblTranscript, 'Transcript restored');
         } else {
             await switchSentenceNotesDoc();
@@ -2395,10 +2427,548 @@
         const marksData = await loadFromDB('marks');
         if (marksData && Array.isArray(marksData)) {
             marksData.forEach(mark => {
-                if(mark.globalIndex !== undefined) markedMap.set(mark.globalIndex, mark);
+                const normalizedMark = normalizeAnnotationMark(mark);
+                if (normalizedMark) markedMap.set(normalizedMark.globalIndex, normalizedMark);
             });
             if (!isChunkMode) renderTranscript();
+            syncAnnotationGenerationEntryStatus();
         }
+        const generatedStore = getAnnotationGeneratedResultStore();
+        emitAnnotationDiagnostics('app.restore_session_complete', {
+            scope: getAnnotationGenerationScope(),
+            currentAudioKey,
+            currentDocId,
+            markedCount: markedMap.size,
+            generatedItemCount: generatedStore && typeof generatedStore.getItems === 'function'
+                ? generatedStore.getItems().length
+                : 0
+        });
+    }
+
+    function getAnnotationGenerationEntryUi() {
+        return window.AnnotationGenerationEntryUI || null;
+    }
+
+    function getAnnotationGenerationController() {
+        return window.AnnotationGenerationController || null;
+    }
+
+    function getAnnotationGenerationStorage() {
+        return window.AnnotationGenerationStorage || null;
+    }
+
+    function getAnnotationGeneratedResultStore() {
+        return window.AnnotationGeneratedResultStore || null;
+    }
+
+    function getAnnotationClickResolver() {
+        return window.AnnotationClickResolver || null;
+    }
+
+    function getAnnotationTargetSource() {
+        return window.AnnotationTargetSource || null;
+    }
+
+    function getAnnotationGenerationDiagnostics() {
+        return window.AnnotationGenerationDiagnostics || null;
+    }
+
+    function getAnnotationApiConfigHelper() {
+        return window.AnnotationApiConfig || null;
+    }
+
+    function emitAnnotationDiagnostics(event, payload) {
+        const diagnostics = getAnnotationGenerationDiagnostics();
+        if (!diagnostics || typeof diagnostics.emit !== 'function') return;
+        diagnostics.emit(event, payload);
+    }
+
+    function normalizeAnnotationMark(mark, fallbackSourceType = 'manual-mark') {
+        if (!mark || !Number.isInteger(Number(mark.globalIndex))) return null;
+        return {
+            ...mark,
+            globalIndex: Number(mark.globalIndex),
+            sourceType: String(mark.sourceType || mark.source || fallbackSourceType)
+        };
+    }
+
+    function getAnnotationGenerationConfigState(controller) {
+        if (!controller) return 'not-connected';
+        if (typeof controller.getConfigState === 'function') {
+            const state = controller.getConfigState();
+            if (state === 'unconfigured' || state === 'configured') return state;
+        }
+        if (typeof controller.isConfigured === 'function') {
+            return controller.isConfigured() ? 'configured' : 'unconfigured';
+        }
+        if ('configured' in controller) {
+            return controller.configured ? 'configured' : 'unconfigured';
+        }
+        return 'configured';
+    }
+
+    function syncAnnotationGenerationEntryStatus() {
+        const ui = getAnnotationGenerationEntryUi();
+        if (!ui || typeof ui.setStatus !== 'function') return;
+
+        const controller = getAnnotationGenerationController();
+        const activeRunInfo = controller && typeof controller.getActiveRunInfo === 'function'
+            ? controller.getActiveRunInfo()
+            : null;
+        if (activeRunInfo) {
+            ui.setStatus({
+                state: activeRunInfo.state || 'running',
+                requestBudget: activeRunInfo.requestBudget,
+                requestCount: activeRunInfo.requestCount,
+                nextAllowedStartAt: activeRunInfo.nextAllowedStartAt || '',
+                stopRequested: !!activeRunInfo.stopRequested,
+                stopHandled: !!activeRunInfo.stopHandled,
+                requestAborted: false,
+                message: activeRunInfo.state === 'waiting-next-block'
+                    ? '冷却中：等待下一次请求窗口。'
+                    : (activeRunInfo.state === 'stopping'
+                        ? '停止已请求：等待当前请求结束。'
+                        : '正在执行全文注释生成。')
+            });
+            return;
+        }
+        const configState = getAnnotationGenerationConfigState(controller);
+        if (configState === 'not-connected') {
+            ui.setStatus({
+                state: 'not-connected',
+                message: '未接入：AnnotationGenerationController 尚未安装。'
+            });
+            return;
+        }
+        if (configState === 'unconfigured') {
+            ui.setStatus({
+                state: 'unconfigured',
+                message: '未配置：请先在 API设置 中填写 annotation API 配置。'
+            });
+            return;
+        }
+
+        const context = buildAnnotationGenerationDocumentContext();
+        if (!context.totalBlocks) {
+            ui.setStatus({
+                state: 'empty',
+                total: 0,
+                completed: 0,
+                failed: 0,
+                message: '请先导入字幕或切分数据。'
+            });
+            return;
+        }
+
+        const targetSource = getAnnotationTargetSource();
+        if (targetSource && typeof targetSource.countTargetsFromContext === 'function') {
+            const totalTargets = targetSource.countTargetsFromContext(context);
+            if (!totalTargets) {
+                ui.setStatus({
+                    state: 'no-targets',
+                    total: context.totalBlocks,
+                    completed: 0,
+                    failed: 0,
+                    message: '当前文档没有可生成的标注目标。'
+                });
+                return;
+            }
+        }
+
+        ui.setStatus({
+            state: 'ready',
+            total: context.totalBlocks,
+            completed: 0,
+            failed: 0,
+            message: '已准备开始全文注释生成。'
+        });
+    }
+
+    let annotationGeneratedIndexRefreshSeq = 0;
+    let annotationGeneratedIndexScopeKey = '';
+
+    function getAnnotationGenerationScope() {
+        return {
+            audioKey: currentAudioKey || 'default-audio',
+            documentId: currentDocId || 'default-document'
+        };
+    }
+
+    function buildAnnotationEntryActiveStatus(controller, progress = {}) {
+        const activeRunInfo = controller && typeof controller.getActiveRunInfo === 'function'
+            ? controller.getActiveRunInfo()
+            : null;
+        const state = activeRunInfo && activeRunInfo.state
+            ? activeRunInfo.state
+            : 'running';
+        return {
+            state,
+            ...progress,
+            requestBudget: activeRunInfo && Number.isFinite(Number(activeRunInfo.requestBudget))
+                ? Number(activeRunInfo.requestBudget)
+                : undefined,
+            requestCount: activeRunInfo && Number.isFinite(Number(activeRunInfo.requestCount))
+                ? Number(activeRunInfo.requestCount)
+                : undefined,
+            nextAllowedStartAt: activeRunInfo && activeRunInfo.nextAllowedStartAt || '',
+            stopRequested: !!(activeRunInfo && activeRunInfo.stopRequested),
+            stopHandled: !!(activeRunInfo && activeRunInfo.stopHandled),
+            message: state === 'waiting-next-block'
+                ? '冷却中：等待下一次请求窗口。'
+                : (state === 'stopping'
+                    ? '停止已请求：等待当前请求结束。'
+                    : '正在执行全文注释生成。')
+        };
+    }
+
+    function requestAnnotationGenerationStopFromEntry(entryUi) {
+        const ui = entryUi || getAnnotationGenerationEntryUi();
+        const controller = getAnnotationGenerationController();
+        if (!controller || typeof controller.requestStop !== 'function') return;
+        const response = controller.requestStop();
+        emitAnnotationDiagnostics('app.entry_stop_requested', {
+            scope: getAnnotationGenerationScope(),
+            accepted: !!(response && response.accepted),
+            state: response && response.state || '',
+            runId: response && response.runId || ''
+        });
+        if (!response || !response.accepted) return;
+        ui?.setStatus({
+            state: response.state || 'stopping',
+            requestBudget: controller && typeof controller.getActiveRunInfo === 'function' && controller.getActiveRunInfo()
+                ? controller.getActiveRunInfo().requestBudget
+                : undefined,
+            requestCount: controller && typeof controller.getActiveRunInfo === 'function' && controller.getActiveRunInfo()
+                ? controller.getActiveRunInfo().requestCount
+                : undefined,
+            stopRequested: true,
+            message: response.state === 'stopped'
+                ? '本轮已停止，不会继续后续请求。'
+                : '停止已请求：等待当前请求结束。'
+        });
+    }
+
+    function getAnnotationGenerationScopeKey(scope = getAnnotationGenerationScope()) {
+        return `${scope.audioKey || 'default-audio'}::${scope.documentId || 'default-document'}`;
+    }
+
+    function clearGeneratedAnnotationIndex() {
+        annotationGeneratedIndexRefreshSeq++;
+        annotationGeneratedIndexScopeKey = '';
+        const store = getAnnotationGeneratedResultStore();
+        if (store && typeof store.clear === 'function') store.clear();
+    }
+
+    async function refreshGeneratedAnnotationIndexForCurrentDocument() {
+        const storage = getAnnotationGenerationStorage();
+        const store = getAnnotationGeneratedResultStore();
+        if (!storage || typeof storage.loadBundle !== 'function' || !store || typeof store.indexBundle !== 'function') {
+            emitAnnotationDiagnostics('app.generated_index_refresh_skipped', {
+                scope: getAnnotationGenerationScope(),
+                reason: 'missing-storage-or-store'
+            });
+            clearGeneratedAnnotationIndex();
+            return { itemCount: 0, skipped: true };
+        }
+
+        const scope = getAnnotationGenerationScope();
+        const scopeKey = getAnnotationGenerationScopeKey(scope);
+        const refreshSeq = ++annotationGeneratedIndexRefreshSeq;
+        emitAnnotationDiagnostics('app.generated_index_refresh_start', {
+            scope,
+            scopeKey,
+            refreshSeq
+        });
+
+        const bundle = await storage.loadBundle(scope);
+        if (refreshSeq !== annotationGeneratedIndexRefreshSeq || getAnnotationGenerationScopeKey() !== scopeKey) {
+            emitAnnotationDiagnostics('app.generated_index_refresh_stale', {
+                scope,
+                scopeKey,
+                refreshSeq,
+                currentScopeKey: getAnnotationGenerationScopeKey(),
+                generatedItemCount: Array.isArray(bundle && bundle.generated && bundle.generated.items) ? bundle.generated.items.length : 0,
+                runtimeArtifacts: bundle && bundle.runtimeArtifacts
+            });
+            return { itemCount: 0, skipped: true, stale: true };
+        }
+
+        const generated = bundle && bundle.generated ? bundle.generated : null;
+        const result = store.indexBundle(generated, scope);
+        annotationGeneratedIndexScopeKey = scopeKey;
+        emitAnnotationDiagnostics('app.generated_index_refresh_complete', {
+            scope,
+            scopeKey,
+            refreshSeq,
+            indexedItemCount: result && Number.isFinite(Number(result.itemCount)) ? Number(result.itemCount) : 0,
+            generatedItemCount: Array.isArray(generated && generated.items) ? generated.items.length : 0,
+            runtimeArtifacts: bundle && bundle.runtimeArtifacts
+        });
+        return result;
+    }
+
+    function scheduleGeneratedAnnotationIndexRefresh() {
+        const scheduledScopeKey = getAnnotationGenerationScopeKey();
+        refreshGeneratedAnnotationIndexForCurrentDocument().catch(() => {
+            if (getAnnotationGenerationScopeKey() === scheduledScopeKey) clearGeneratedAnnotationIndex();
+        });
+    }
+
+    function getAnnotationGenerationBlockText(seg) {
+        if (!seg) return '';
+        if (typeof seg.text === 'string' && seg.text.trim()) return seg.text.replace(/\s+/g, ' ').trim();
+        if (Array.isArray(seg.words)) {
+            return seg.words.map(w => String((w && (w.word || w.text)) || '').trim()).filter(Boolean).join(' ');
+        }
+        return '';
+    }
+
+    function buildAnnotationGenerationDocumentContext() {
+        const transcriptBlocks = segments.map((seg, index) => ({
+            type: 'segment',
+            index,
+            id: String(seg.id || seg.segment_id || index),
+            start: Number.isFinite(Number(seg.start)) ? Number(seg.start) : null,
+            end: Number.isFinite(Number(seg.end)) ? Number(seg.end) : null,
+            text: getAnnotationGenerationBlockText(seg),
+            words: Array.isArray(seg.words) ? seg.words : []
+        })).filter(block => block.text);
+        const chunkBlocks = (hasAiChunkData && Array.isArray(chunkItems))
+            ? chunkItems.map((item, index) => ({
+                type: 'chunk',
+                index,
+                id: String(item.chunkRef || item.segId || index),
+                start: Number.isFinite(Number(item.start)) ? Number(item.start) : null,
+                end: Number.isFinite(Number(item.end)) ? Number(item.end) : null,
+                text: String(item.rawEn || item.en || '').replace(/\s+/g, ' ').trim(),
+                words: Array.isArray(item.words) ? item.words : []
+            })).filter(block => block.text)
+            : [];
+        const blocks = chunkBlocks.length ? chunkBlocks : transcriptBlocks;
+        const marks = Array.from(markedMap.values())
+            .map((mark) => normalizeAnnotationMark(mark))
+            .filter(Boolean);
+        return {
+            documentId: currentDocId,
+            audioKey: currentAudioKey,
+            sourceMode: chunkBlocks.length ? 'chunk' : 'transcript',
+            totalBlocks: blocks.length,
+            marks,
+            stats: {
+                words: words.length,
+                segments: segments.length,
+                chunks: chunkItems.length,
+                marks: marks.length
+            },
+            blocks
+        };
+    }
+
+    async function startAnnotationGenerationFromEntry(entryUi) {
+        const ui = entryUi || getAnnotationGenerationEntryUi();
+        const controller = getAnnotationGenerationController();
+        if (!controller) {
+            emitAnnotationDiagnostics('app.entry_start_blocked', {
+                scope: getAnnotationGenerationScope(),
+                reason: 'controller-missing'
+            });
+            ui?.setStatus({
+                state: 'not-connected',
+                message: '未接入：AnnotationGenerationController 尚未安装。'
+            });
+            return;
+        }
+        const configState = getAnnotationGenerationConfigState(controller);
+        if (configState === 'unconfigured') {
+            emitAnnotationDiagnostics('app.entry_start_blocked', {
+                scope: getAnnotationGenerationScope(),
+                reason: 'unconfigured'
+            });
+            ui?.setStatus({
+                state: 'unconfigured',
+                message: '未配置：请先在 API设置 中完成 API/provider/model/key 配置。'
+            });
+            return;
+        }
+        if (typeof controller.startFullArticle !== 'function') {
+            emitAnnotationDiagnostics('app.entry_start_blocked', {
+                scope: getAnnotationGenerationScope(),
+                reason: 'controller-missing-start'
+            });
+            ui?.setStatus({
+                state: 'not-connected',
+                message: '未接入：生成控制器缺少 startFullArticle(context, callbacks)。'
+            });
+            return;
+        }
+
+        const context = buildAnnotationGenerationDocumentContext();
+        if (!context.totalBlocks) {
+            emitAnnotationDiagnostics('app.entry_start_blocked', {
+                scope: getAnnotationGenerationScope(),
+                reason: 'empty-document'
+            });
+            ui?.setStatus({
+                state: 'empty',
+                total: 0,
+                completed: 0,
+                failed: 0,
+                message: '请先导入字幕或切分数据。'
+            });
+            return;
+        }
+
+        const targetSource = getAnnotationTargetSource();
+        let totalTargets = 0;
+        if (targetSource && typeof targetSource.countTargetsFromContext === 'function') {
+            totalTargets = targetSource.countTargetsFromContext(context);
+            if (!totalTargets) {
+                emitAnnotationDiagnostics('app.entry_no_targets', {
+                    scope: getAnnotationGenerationScope(),
+                    totalBlocks: context.totalBlocks,
+                    totalTargets
+                });
+                ui?.setStatus({
+                    state: 'no-targets',
+                    total: context.totalBlocks,
+                    completed: 0,
+                    failed: 0,
+                    message: '当前文档没有可生成的标注目标。'
+                });
+                return;
+            }
+        }
+
+        emitAnnotationDiagnostics('app.entry_start', {
+            scope: getAnnotationGenerationScope(),
+            totalBlocks: context.totalBlocks,
+            totalTargets,
+            sourceMode: context.sourceMode || '',
+            marksCount: context.stats && context.stats.marks || 0
+        });
+
+        ui?.setStatus({
+            state: 'running',
+            total: context.totalBlocks,
+            completed: 0,
+            failed: 0,
+            requestBudget: 10,
+            requestCount: 0,
+            message: '正在请求全文注释生成控制器。'
+        });
+
+        const callbacks = {
+            onStatus: (next) => ui?.setStatus(next),
+            onProgress: (next) => ui?.setStatus(buildAnnotationEntryActiveStatus(controller, next))
+        };
+        const result = await controller.startFullArticle(context, callbacks);
+        emitAnnotationDiagnostics('app.entry_controller_result', {
+            scope: getAnnotationGenerationScope(),
+            resultState: result && result.state || '',
+            runId: result && result.runId || '',
+            total: result && result.total,
+            completed: result && result.completed,
+            failed: result && result.failed,
+            requestedTargetCount: result && result.generatedBundle && result.generatedBundle.status && result.generatedBundle.status.requestedTargetCount,
+            returnedCount: result && result.generatedBundle && result.generatedBundle.status && result.generatedBundle.status.returnedCount,
+            normalizedCount: result && result.generatedBundle && result.generatedBundle.status && result.generatedBundle.status.normalizedCount,
+            insertedCount: result && result.generatedBundle && result.generatedBundle.status && result.generatedBundle.status.insertedCount,
+            skippedCount: result && result.generatedBundle && result.generatedBundle.status && result.generatedBundle.status.skippedCount,
+            generatedTargetsCount: result && result.generatedBundle && result.generatedBundle.status && result.generatedBundle.status.generatedTargetsCount,
+            missingTargetsCount: result && result.generatedBundle && result.generatedBundle.status && result.generatedBundle.status.missingTargetsCount,
+            failureType: result && (result.failureType || result.generatedBundle && result.generatedBundle.status && result.generatedBundle.status.lastFailureType) || '',
+            failureMessage: result && (result.failureMessage || result.generatedBundle && result.generatedBundle.status && result.generatedBundle.status.lastFailureMessage) || ''
+        });
+        try {
+            const refreshResult = await refreshGeneratedAnnotationIndexForCurrentDocument();
+            emitAnnotationDiagnostics('app.entry_post_run_refresh', {
+                scope: getAnnotationGenerationScope(),
+                indexedItemCount: refreshResult && refreshResult.itemCount,
+                stale: !!(refreshResult && refreshResult.stale)
+            });
+        } catch (error) {}
+        if (result && typeof result === 'object') {
+            ui?.setStatus({
+                state: result.state || (Number(result.failed) > 0 ? 'partial-failed' : 'complete'),
+                total: result.total ?? context.totalBlocks,
+                completed: result.completed ?? context.totalBlocks,
+                failed: result.failed ?? 0,
+                requestBudget: result.requestBudget,
+                requestCount: result.requestCount,
+                nextAllowedStartAt: result.nextAllowedStartAt || '',
+                stopRequested: !!result.stopRequested,
+                stopHandled: !!result.stopHandled,
+                requestAborted: !!result.requestAborted,
+                message: buildAnnotationEntryResultMessage(result)
+            });
+        } else {
+            ui?.setStatus({
+                state: 'complete',
+                total: context.totalBlocks,
+                completed: context.totalBlocks,
+                failed: 0
+            });
+        }
+    }
+
+    function buildAnnotationEntryResultMessage(result) {
+        if (!result || typeof result !== 'object') return '';
+        const message = String(result.message || '').trim();
+        const failureType = String(result.failureType || '').trim();
+        const failureMessage = String(result.failureMessage || '').trim();
+        if (result.state === 'stopped') {
+            return message || (result.requestAborted ? '本轮已停止，当前请求已取消。' : '本轮已停止，不会继续后续请求。');
+        }
+        if (result.finalRunReason === 'budget_exhausted') {
+            return message || '本轮已用尽 10 次请求预算，剩余目标请手工再次触发。';
+        }
+        if ((result.state === 'failed' || result.state === 'partial-failed') && (failureType || failureMessage)) {
+            const detail = failureMessage || message;
+            return `生成失败：${buildAnnotationFailureLabel(failureType)}${detail ? ` - ${detail}` : ''}`;
+        }
+        if (message) return message;
+        return '';
+    }
+
+    function buildAnnotationFailureLabel(failureType) {
+        const type = String(failureType || '').trim();
+        if (type === 'provider_server') return '503 Service Unavailable';
+        if (type === 'request_invalid') return '400 request_invalid';
+        if (type === 'network') return 'network error';
+        if (type === 'rate_limited') return 'provider rate limited';
+        if (type === 'timeout') return 'request timeout';
+        if (type === 'aborted') return 'request aborted';
+        if (type) return type;
+        return 'request_failed';
+    }
+
+    function initAnnotationGenerationEntryUi() {
+        const entryUi = getAnnotationGenerationEntryUi();
+        if (!entryUi || typeof entryUi.init !== 'function') return;
+        entryUi.init({
+            buttonEl: annotationGenerateBtn,
+            rootEl: annotationGenerationStatusEl,
+            onStart: startAnnotationGenerationFromEntry,
+            onStop: requestAnnotationGenerationStopFromEntry
+        });
+        syncAnnotationGenerationEntryStatus();
+    }
+
+    function initAnnotationApiSettingsUi() {
+        const configHelper = getAnnotationApiConfigHelper();
+        if (configHelper && typeof configHelper.restore === 'function') {
+            configHelper.restore();
+        }
+
+        const settingsUi = window.AnnotationApiSettingsUI || null;
+        if (!settingsUi || typeof settingsUi.init !== 'function') return;
+        settingsUi.init({
+            buttonEl: annotationApiSettingsBtn,
+            panelEl: annotationApiSettingsPanel,
+            onChange: () => {
+                syncAnnotationGenerationEntryStatus();
+            }
+        });
     }
 
     async function clearPersistedChunkSession() {
@@ -2422,7 +2992,12 @@
     }
 
     async function clearPersistedReaderContentOnStartup() {
-        await clearDBStore();
+        emitAnnotationDiagnostics('app.startup_clear_reader_skipped', {
+            scope: getAnnotationGenerationScope(),
+            currentAudioKey,
+            currentDocId,
+            skippedKeys: ['transcript', 'marks', 'notes', 'visual', 'chunkData']
+        });
         try {
             localStorage.removeItem('manualChunkStates');
             localStorage.removeItem('isChunkMode');
@@ -2436,6 +3011,7 @@
     try {
       if(localStorage.getItem('markKey')) { markKey = localStorage.getItem('markKey').toLowerCase(); hotkeyInput.value = markKey; }
       if(localStorage.getItem('notesKey')) { notesKey = localStorage.getItem('notesKey').toLowerCase(); hotkeyNotesInput.value = notesKey; }
+      if(localStorage.getItem('annotationBubbleKey')) { annotationBubbleKey = localStorage.getItem('annotationBubbleKey').toLowerCase(); if (hotkeyAnnotationBubbleInput) hotkeyAnnotationBubbleInput.value = annotationBubbleKey; }
       if(localStorage.getItem('chunkCnKey')) { chunkCnKey = localStorage.getItem('chunkCnKey').toLowerCase(); hotkeyChunkCnInput.value = chunkCnKey; }
       if(localStorage.getItem('chunkShadowKey')) { chunkShadowKey = localStorage.getItem('chunkShadowKey').toLowerCase(); hotkeyChunkShadowInput.value = chunkShadowKey; }
       if(localStorage.getItem('chunkNoteKey')) { chunkNoteKey = localStorage.getItem('chunkNoteKey').toLowerCase(); if (hotkeyChunkNoteInput) hotkeyChunkNoteInput.value = chunkNoteKey; }
@@ -2514,6 +3090,8 @@
         refreshAllChunkNoteVisuals();
     });
     initTheme();
+    initAnnotationApiSettingsUi();
+    initAnnotationGenerationEntryUi();
 
     // === Import handlers (audio/transcript/chunk/marks) ===
     
@@ -2523,6 +3101,7 @@
         if(!file) return;
         saveToDB('audio', file);
         applyCurrentAudioMeta({ name: file.name || 'audio', size: file.size || 0, lastModified: file.lastModified || 0, type: file.type || '' });
+        clearGeneratedAnnotationIndex();
         chunkNotesFileHandle = null;
         chunkNotesFileHandleAudioKey = '';
         chunkNotesFileName = '';
@@ -2547,6 +3126,15 @@
           await clearPersistedChunkSession();
           saveToDB('transcript', json);
           processTranscript(json);
+          await switchSentenceNotesDoc(json);
+          emitAnnotationDiagnostics('app.import_scope_updated', {
+              scope: getAnnotationGenerationScope(),
+              currentAudioKey,
+              currentDocId,
+              derivedDocId: buildCurrentSentenceDocId(json),
+              segmentCount: Array.isArray(json && json.segments) ? json.segments.length : 0
+          });
+          scheduleGeneratedAnnotationIndexRefresh();
           markFileLoaded(lblTranscript);
           showToast('Transcript loaded', 'success');
         } catch(err) { showError('TRANSCRIPT_PARSE', err && err.message ? err.message : 'Invalid transcript JSON'); }
@@ -2573,8 +3161,19 @@
           });
           wordStarts = words.map(w => w.start ?? 0);
           markedMap.clear();
+          clearGeneratedAnnotationIndex();
           rebuildVocabMatching(); 
+          emitAnnotationDiagnostics('app.process_transcript', {
+              scope: getAnnotationGenerationScope(),
+              currentAudioKey,
+              currentDocId,
+              derivedDocId: buildCurrentSentenceDocId(json),
+              segmentCount: segments.length,
+              wordCount: words.length
+          });
           if (!isChunkMode) renderTranscript();
+          scheduleGeneratedAnnotationIndexRefresh();
+          syncAnnotationGenerationEntryStatus();
           // 濡傛灉宸茬粡鏈夊垏鍒嗘暟鎹紝闇€瑕侀噸鏂板鐞嗕竴閬嶏紝鍥犱负 segments 鍙樹簡
           if (chunkItems.length > 0) {
              // 瀹為檯涓?processChunkData 闇€瑕佸師濮嬫暟鎹€?
@@ -2604,30 +3203,6 @@
         });
     });
 
-    function validateClozeData(data) {
-        if (!Array.isArray(data)) {
-            throw new Error('Cloze JSON must be an array');
-        }
-        return data.map((item, idx) => {
-            if (!item || typeof item !== 'object') {
-                throw new Error(`Question ${idx + 1} is invalid`);
-            }
-            const clozeSentence = String(item.cloze_sentence || '').trim();
-            const targetWord = String(item.target_word || '').trim();
-            if (!clozeSentence || !targetWord) {
-                throw new Error(`Question ${idx + 1} is missing cloze_sentence or target_word`);
-            }
-            return {
-                sourceSentence: String(item.source_sentence || '').trim(),
-                chineseTranslation: String(item.chinese_translation || '').trim(),
-                clozeSentence,
-                targetWord,
-                wordType: String(item.word_type || '').trim(),
-                reasoning: String(item.reasoning || '').trim()
-            };
-        });
-    }
-
     function resetClozeState() {
         clozeItems = [];
         hasClozeData = false;
@@ -2640,51 +3215,32 @@
     function setClozeData(items) {
         clozeItems = Array.isArray(items) ? items : [];
         hasClozeData = clozeItems.length > 0;
-        clozeAnswerState = clozeItems.map(() => ({ checked: false, correct: false, userAnswer: '' }));
+        clozeAnswerState = createInitialClozeAnswerState(clozeItems);
         if (loadClozeBtn) {
             loadClozeBtn.classList.toggle('active', hasClozeData);
         }
     }
 
-    function normalizeClozeAnswer(value) {
-        return String(value || '')
-            .trim()
-            .toLowerCase()
-            .replace(/\s+/g, ' ')
-            .replace(/[.,!?;:'"“”‘’()[\]{}]/g, '');
-    }
-
-    function escapeHtml(value) {
-        return String(value || '').replace(/[&<>"']/g, (ch) => ({
-            '&': '&amp;',
-            '<': '&lt;',
-            '>': '&gt;',
-            '"': '&quot;',
-            "'": '&#39;'
-        }[ch]));
-    }
-
     function buildClozeQuizMarkup() {
         if (!hasClozeData || !clozeItems.length) return '';
-        const cards = clozeItems.map((item, idx) => {
-            const state = clozeAnswerState[idx] || { checked: false, correct: false, userAnswer: '' };
-            const statusClass = state.checked ? (state.correct ? 'correct' : 'wrong') : 'idle';
-            const resultHtml = !state.checked
+        const quizVm = buildClozeQuizViewModel(clozeItems, clozeAnswerState);
+        const cards = quizVm.cards.map((card) => {
+            const resultHtml = card.resultKind === 'hint'
                 ? '<div class="cloze-result-hint">填写后点击“检查答案”。</div>'
-                : state.correct
-                    ? `<div class="cloze-result-ok">回答正确。标准答案：<strong>${escapeHtml(item.targetWord)}</strong></div>${item.reasoning ? `<div class="cloze-result-reason">${escapeHtml(item.reasoning)}</div>` : ''}`
-                    : `<div class="cloze-result-error">不匹配。标准答案：<strong>${escapeHtml(item.targetWord)}</strong></div>${item.reasoning ? `<div class="cloze-result-reason">${escapeHtml(item.reasoning)}</div>` : ''}`;
-            const metaHtml = item.wordType ? `<div class="cloze-meta">${escapeHtml(item.wordType)}</div>` : '';
+                : card.resultKind === 'ok'
+                    ? `<div class="cloze-result-ok">回答正确。标准答案：<strong>${escapeHtml(card.targetWord)}</strong></div>${card.reasoning ? `<div class="cloze-result-reason">${escapeHtml(card.reasoning)}</div>` : ''}`
+                    : `<div class="cloze-result-error">不匹配。标准答案：<strong>${escapeHtml(card.targetWord)}</strong></div>${card.reasoning ? `<div class="cloze-result-reason">${escapeHtml(card.reasoning)}</div>` : ''}`;
+            const metaHtml = card.wordType ? `<div class="cloze-meta">${escapeHtml(card.wordType)}</div>` : '';
             return `
-                <section class="cloze-card ${statusClass}" data-cloze-card="${idx}">
+                <section class="cloze-card ${card.statusClass}" data-cloze-card="${card.index}">
                     <div class="cloze-card-head">
-                        <span class="cloze-index">填空 ${idx + 1}</span>
+                        <span class="cloze-index">${card.indexLabel}</span>
                         ${metaHtml}
                     </div>
-                    <div class="cloze-sentence">${escapeHtml(item.clozeSentence)}</div>
+                    <div class="cloze-sentence">${escapeHtml(card.clozeSentence)}</div>
                     <div class="cloze-answer-row">
-                        <input type="text" class="cloze-answer-input" data-cloze-input="${idx}" value="${escapeHtml(state.userAnswer || '')}" placeholder="输入答案">
-                        <button type="button" class="small-btn cloze-check-btn" data-cloze-check="${idx}">检查答案</button>
+                        <input type="text" class="cloze-answer-input" data-cloze-input="${card.index}" value="${escapeHtml(card.userAnswer)}" placeholder="输入答案">
+                        <button type="button" class="small-btn cloze-check-btn" data-cloze-check="${card.index}">检查答案</button>
                     </div>
                     ${resultHtml}
                 </section>
@@ -2753,10 +3309,10 @@
         chunkItems = [];
 
         // 杈呭姪宸ュ叿锛氭竻鐞嗘枃鏈互渚挎瘮杈?(鍘绘爣鐐广€佽浆灏忓啓)
-        const clean = (s) => (s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+        const clean = cleanTextHelper;
 
         // 鍙ュ瓙鍒嗚瘝 (鐢ㄤ簬绮剧‘鍖归厤)
-        const tokenize = (s) => (s || "").trim().split(/\s+/).map(clean).filter(t => t);
+        const tokenize = tokenizeTextHelper;
 
         // 鍏滃簳锛氭嬁鍒颁竴涓钀藉彲鐐瑰嚮鐨勬椂闂磋寖鍥?
         const getSegTimeRange = (seg) => {
@@ -2780,58 +3336,18 @@
         };
 
         // 绮剧‘鍖归厤锛氬湪鏁存閲屾壘瀹屾暣鐭 (鏈€绋筹紝鐩存帴鏃犺 a/b 婕傜Щ)
-        const findExactPhrase = (segWords, phraseTokens) => {
-            if (!segWords || !segWords.length || !phraseTokens || !phraseTokens.length) return null;
-            if (phraseTokens.length > segWords.length) return null;
+        const findExactPhrase = (segWords, phraseTokens) => findExactMatchRangeHelper(segWords, phraseTokens, 0);
 
-            const wTokens = segWords.map(w => clean((w.word || w.text || "")));
+        const findExactPhraseFromIndex = (wordList, phraseTokens, fromIndex = 0) => (
+            findExactMatchRangeHelper(wordList, phraseTokens, fromIndex)
+        );
 
-            for (let i = 0; i <= wTokens.length - phraseTokens.length; i++) {
-                if (wTokens[i] !== phraseTokens[0]) continue;
-                let ok = true;
-                for (let k = 0; k < phraseTokens.length; k++) {
-                    if (wTokens[i + k] !== phraseTokens[k]) { ok = false; break; }
-                }
-                if (ok) return [i, i + phraseTokens.length - 1];
-            }
-            return null;
-        };
-
-        const findExactPhraseFromIndex = (wordList, phraseTokens, fromIndex = 0) => {
-            if (!wordList || !wordList.length || !phraseTokens || !phraseTokens.length) return null;
-            if (phraseTokens.length > wordList.length) return null;
-            const wTokens = wordList.map(w => clean((w.word || w.text || "")));
-            const startAt = Math.max(0, Math.min(wordList.length - 1, fromIndex));
-            for (let i = startAt; i <= wTokens.length - phraseTokens.length; i++) {
-                if (wTokens[i] !== phraseTokens[0]) continue;
-                let ok = true;
-                for (let k = 0; k < phraseTokens.length; k++) {
-                    if (wTokens[i + k] !== phraseTokens[k]) { ok = false; break; }
-                }
-                if (ok) return [i, i + phraseTokens.length - 1];
-            }
-            return null;
-        };
-
-        const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
+        const clamp = clampHelper;
 
         // 鍦ㄦ寚瀹氱储寮曢檮杩戝鎵剧洰鏍囧崟璇?(鐢ㄤ簬閿氱偣鏍″噯)
-        const findMatchIndex = (baseIdx, targetWord, segWords, searchRange) => {
-            if (!targetWord || !segWords || !segWords.length) return baseIdx;
-            const base = clamp(baseIdx, 0, segWords.length - 1);
-
-            for (let offset of searchRange) {
-                let idx = base + offset;
-                if (idx >= 0 && idx < segWords.length) {
-                    const w = segWords[idx];
-                    const wText = clean(w.word || w.text);
-                    if (wText === targetWord || wText.startsWith(targetWord) || targetWord.startsWith(wText)) {
-                        return idx;
-                    }
-                }
-            }
-            return base;
-        };
+        const findMatchIndex = (baseIdx, targetWord, segWords, searchRange) => (
+            adjustIndexHelper(baseIdx, targetWord, segWords, searchRange)
+        );
 
         // 鏇村ぇ鐨勬悳绱㈠崐寰勶細鍏佽 Gemini 鐨?a/b 鏈?10 涓瘝浠ュ唴鐨勮宸?
         const START_RANGE = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, -1, -2, -3, -4, -5, -6, -7, -8, -9, -10];
@@ -2839,6 +3355,7 @@
 
         // 1. 澶勭悊鏂版牸寮?
         if (data.s && Array.isArray(data.s)) {
+            const useGlobalWordIndexMode = data.s.length === 1;
             let globalWordCursor = 0;
             data.s.forEach(segItem => {
                 const segId = segItem.id;
@@ -2863,6 +3380,25 @@
                     let finalStart = null;
                     let finalEnd = null;
 
+                    if (useGlobalWordIndexMode && Number.isFinite(Number(chunk.a)) && Number.isFinite(Number(chunk.b))) {
+                        const globalStart = Math.max(0, Number(chunk.a) - 1);
+                        const globalEnd = Math.max(globalStart, Number(chunk.b) - 1);
+                        const matchedWords = words.slice(globalStart, globalEnd + 1);
+                        if (matchedWords.length) {
+                            chunkItems.push({
+                                words: matchedWords,
+                                start: matchedWords[0].start,
+                                end: matchedWords[matchedWords.length - 1].end,
+                                ch: chunk.zh || " ",
+                                rawEn: chunk.en || "",
+                                isFallback: false,
+                                segId: Number.isInteger(matchedWords[0].segIndex) ? matchedWords[0].segIndex : segId
+                            });
+                            globalWordCursor = globalEnd + 1;
+                            return;
+                        }
+                    }
+
                     if (exact) {
                         finalStart = exact[0];
                         finalEnd = exact[1];
@@ -2886,14 +3422,10 @@
                         }
 
                         // 閿氱偣鏍″噯 (鎵╁ぇ鎼滅储鍗婂緞)
-                        const a = (typeof chunk.a === "number") ? chunk.a : 0;
-                        const b = (typeof chunk.b === "number") ? chunk.b : a;
+                        const { start: a, end: b } = normalizeChunkCandidateBoundsHelper(chunk.a, chunk.b);
 
                         // 鍚屾椂灏濊瘯 0-based 鍜?1-based 涓ゅ鍧愭爣锛岄€夋洿闈犺氨鐨?
-                        const candidates = [
-                            { s: a,   e: b },
-                            { s: a-1, e: b-1 }
-                        ];
+                        const candidates = buildChunkCandidateVariantsHelper(a, b);
 
                         const firstWord = phraseTokens.length ? phraseTokens[0] : "";
                         const lastWord  = phraseTokens.length ? phraseTokens[phraseTokens.length - 1] : "";
@@ -2901,29 +3433,24 @@
                         let best = null;
 
                         candidates.forEach(c => {
-                            const s0 = clamp(c.s, 0, segWords.length - 1);
-                            const e0 = clamp(c.e, 0, segWords.length - 1);
+                            const { startIndex: s0, endIndex: e0 } = clampChunkMatchCandidateHelper(c, segWords.length);
 
                             let st = s0;
                             let ed = e0;
 
                             if (firstWord) st = findMatchIndex(s0, firstWord, segWords, START_RANGE);
 
-                            const estLen = phraseTokens.length ? phraseTokens.length : Math.max(1, (e0 - s0 + 1));
-                            let baseEnd = Math.max(e0, st + estLen - 1);
-                            baseEnd = clamp(baseEnd, 0, segWords.length - 1);
+                            const { minEnd, baseEnd } = buildChunkCandidateEndWindowHelper(st, e0, phraseTokens.length, segWords.length);
 
                             if (lastWord) ed = findMatchIndex(baseEnd, lastWord, segWords, END_RANGE);
 
-                            const minEnd = st + estLen - 1;
                             if (ed < minEnd) ed = Math.min(segWords.length - 1, minEnd);
 
-                            const wStart = clean(segWords[st] ? (segWords[st].word || segWords[st].text) : "");
-                            const wEnd   = clean(segWords[ed] ? (segWords[ed].word || segWords[ed].text) : "");
+                            const { startWord: wStart, endWord: wEnd } = getChunkCandidateBoundaryWordsHelper(segWords, st, ed);
 
-                            const score = (firstWord && wStart === firstWord ? 1 : 0) + (lastWord && wEnd === lastWord ? 1 : 0);
+                            const score = scoreMatchCandidateHelper(firstWord, lastWord, wStart, wEnd);
 
-                            const candidate = { st, ed, score };
+                            const candidate = normalizeChunkMatchCandidateHelper(st, ed, score);
 
                             if (!best || candidate.score > best.score) best = candidate;
                         });
@@ -3424,6 +3951,97 @@
         return s;
     }
 
+    function getAnnotationBubble() {
+        return window.AnnotationBubble || null;
+    }
+
+    function pickAnnotationValue(source, keys) {
+        if (!source || typeof source !== 'object') return '';
+        for (const key of keys) {
+            const value = source[key];
+            if (value != null && String(value).trim()) return String(value).trim();
+        }
+        return '';
+    }
+
+    function normalizeAnnotationBubbleHit(match, wordIndex, span) {
+        const data = match && match.data ? match.data : match;
+        if (!data || typeof data !== 'object') return null;
+        const word = Number.isFinite(wordIndex) ? words[wordIndex] : null;
+        const clickedText = ((span && span.textContent) || (word && (word.word || word.text)) || '').trim();
+        return {
+            markedText: pickAnnotationValue(data, ['markedText', 'marked_text', 'word', 'text']) || clickedText,
+            boundary: pickAnnotationValue(data, ['boundary', 'match_context', 'context', 'phrase']) || clickedText,
+            type: pickAnnotationValue(data, ['type', 'category', 'label', 'tag']),
+            meaning: pickAnnotationValue(data, ['meaning', 'means', 'explanation', 'definition', 'cn', 'zh']),
+            memoryHint: pickAnnotationValue(data, ['memoryHint', 'memory_hint', 'remember', 'note', 'not_meaning', 'hint'])
+        };
+    }
+
+    function resolveGeneratedAnnotationBubbleForSpan(span, wordIndex) {
+        const resolver = getAnnotationClickResolver();
+        const store = getAnnotationGeneratedResultStore();
+        if (!resolver || typeof resolver.resolveClick !== 'function' || !store) return null;
+        const currentScopeKey = getAnnotationGenerationScopeKey();
+        if (annotationGeneratedIndexScopeKey !== currentScopeKey) {
+            emitAnnotationDiagnostics('app.generated_click_scope_mismatch', {
+                scope: getAnnotationGenerationScope(),
+                indexedScopeKey: annotationGeneratedIndexScopeKey,
+                currentScopeKey,
+                wordIndex
+            });
+            return null;
+        }
+        const result = resolver.resolveClick({
+            span,
+            wordIndex,
+            words,
+            generatedStore: store
+        });
+        emitAnnotationDiagnostics('app.generated_click_resolved', {
+            scope: getAnnotationGenerationScope(),
+            wordIndex,
+            hit: !!result,
+            indexedScopeKey: annotationGeneratedIndexScopeKey,
+            generatedItemCount: typeof store.getItems === 'function' ? store.getItems().length : 0,
+            occurrenceKey: result && result.occurrenceKey || ''
+        });
+        return result;
+    }
+
+    function resolveAnnotationBubbleForSpan(span) {
+        const wordIndex = Number(span && span.dataset ? span.dataset.wordIndex : NaN);
+        if (!Number.isFinite(wordIndex) || wordIndex < 0) return null;
+        const generated = resolveGeneratedAnnotationBubbleForSpan(span, wordIndex);
+        if (generated) return generated;
+        const match = vocabMatchMap.get(wordIndex);
+        if (!match) return null;
+        return normalizeAnnotationBubbleHit(match, wordIndex, span);
+    }
+
+    function notifyAnnotationBubbleWordClick(span) {
+        const bubble = getAnnotationBubble();
+        if (!bubble || typeof bubble.isVisible !== 'function' || !bubble.isVisible()) {
+            emitAnnotationDiagnostics('app.generated_bubble_click_skipped', {
+                scope: getAnnotationGenerationScope(),
+                reason: 'bubble-hidden'
+            });
+            return;
+        }
+        const annotation = resolveAnnotationBubbleForSpan(span);
+        emitAnnotationDiagnostics('app.generated_bubble_annotation', {
+            scope: getAnnotationGenerationScope(),
+            wordIndex: Number(span && span.dataset ? span.dataset.wordIndex : NaN),
+            hit: !!annotation,
+            occurrenceKey: annotation && annotation.occurrenceKey || '',
+            hasMeaning: !!(annotation && String(annotation.meaning || '').trim()),
+            hasMemoryHint: !!(annotation && String(annotation.memoryHint || '').trim())
+        });
+        if (annotation && typeof bubble.setAnnotation === 'function') {
+            bubble.setAnnotation(annotation);
+        }
+    }
+
     transcriptContainer.addEventListener('click', (event) => {
         const span = event.target && event.target.closest ? event.target.closest('span[data-word-start]') : null;
         if (!span || !transcriptContainer.contains(span)) return;
@@ -3435,6 +4053,7 @@
         if (isChunkMode) {
             try { selectSentenceFromChunkTarget(span); } catch (err) {}
         }
+        notifyAnnotationBubbleWordClick(span);
     }, true);
 
     function selectSentenceFromChunkTarget(target) {
@@ -4115,19 +4734,7 @@
     }
 
     function findChunkIndexByTime(t) {
-        if (!chunkItems || chunkItems.length === 0) return -1;
-        let lo = 0, hi = chunkItems.length - 1;
-        let ans = -1;
-        while (lo <= hi) {
-            const mid = (lo + hi) >> 1;
-            if (t >= chunkItems[mid].start) {
-                ans = mid;
-                lo = mid + 1;
-            } else {
-                hi = mid - 1;
-            }
-        }
-        return ans;
+        return findChunkIndexByTimeHelper(chunkItems, t);
     }
 
     function swapActiveClass(nextEl, prevEl, className) {
@@ -4229,13 +4836,7 @@
     };
 
     function bsFindActive(time) {
-        if(wordStarts.length === 0) return -1;
-        let lo=0, hi=wordStarts.length-1, ans=-1;
-        while(lo<=hi){
-          let mid=(lo+hi)>>1;
-          if(wordStarts[mid]<=time){ ans=mid; lo=mid+1; } else { hi=mid-1; }
-        }
-        return (ans !== -1 && time < (words[ans].end || words[ans].start+2.0)) ? ans : -1;
+        return bsFindActiveHelper(wordStarts, words, time);
     }
 
     function forceUpdateUI(time) {
@@ -4244,40 +4845,11 @@
     }
 
     function getCurrentSegmentIndex(time = audioPlayer.currentTime) {
-        if (!segments.length) return -1;
-        const wordIdx = bsFindActive(time);
-        if (wordIdx !== -1 && words[wordIdx]) return words[wordIdx].segIndex;
-        let lo = 0;
-        let hi = segments.length - 1;
-        let ans = -1;
-        while (lo <= hi) {
-            const mid = (lo + hi) >> 1;
-            if ((segments[mid].start ?? 0) <= time) {
-                ans = mid;
-                lo = mid + 1;
-            } else {
-                hi = mid - 1;
-            }
-        }
-        if (ans === -1) return time < (segments[0].start ?? 0) ? 0 : -1;
-        const seg = segments[ans];
-        const segEnd = seg.end ?? seg.start ?? 0;
-        if (time <= segEnd) return ans;
-        return ans < segments.length - 1 ? ans + 1 : ans;
+        return getCurrentSegmentIndexHelper(segments, words, wordStarts, time);
     }
 
     function getSegmentCheckpoints(segIndex) {
-        if (segIndex < 0 || segIndex >= segments.length) return [];
-        const seg = segments[segIndex];
-        let points = [seg.start];
-        if (seg.words && seg.words.length > 0) {
-            for (let i = 0; i < seg.words.length - 1; i++) {
-                const w = seg.words[i];
-                const txt = w.word || w.text || '';
-                if (/[.!?。！？]/.test(txt)) points.push(seg.words[i + 1].start);
-            }
-        }
-        return points;
+        return getSegmentCheckpointsHelper(segments, segIndex);
     }
 
     function smartBackward() {
@@ -4390,6 +4962,13 @@
         else handleForwardClickNormalMode();
     }
 
+    function toggleAnnotationBubble() {
+        const bubble = getAnnotationBubble();
+        if (bubble && typeof bubble.toggle === 'function') {
+            bubble.toggle();
+        }
+    }
+
     document.addEventListener('keydown', e => {
         if (isInputLikeTarget(e.target)) return;
         if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -4407,6 +4986,10 @@
         else if (lowerKey === notesKey) {
             e.preventDefault();
             toggleCurrentNote(); 
+        }
+        else if (lowerKey === annotationBubbleKey) {
+            e.preventDefault();
+            toggleAnnotationBubble();
         }
         else if (lowerKey === chunkCnKey && isChunkMode) {
             e.preventDefault();
@@ -4547,20 +5130,35 @@
         }
     }
 
+    function syncMarkedWordVisual(globalIndex, isMarked) {
+        if (!Number.isFinite(globalIndex) || globalIndex < 0) return;
+        const selector = `[data-word-index="${globalIndex}"]`;
+        document.querySelectorAll(selector).forEach((el) => {
+            el.classList.toggle('marked', !!isMarked);
+        });
+    }
+
     function toggleMarkCurrent() {
         if(currentWordIndex === -1) return;
         const w = words[currentWordIndex];
+        if (!w) return;
+        let isMarked = false;
         
         if(markedMap.has(currentWordIndex)) {
             markedMap.delete(currentWordIndex);
         } else {
-            markedMap.set(currentWordIndex, { word: w.word, start: w.start, globalIndex: currentWordIndex });
+            markedMap.set(currentWordIndex, {
+                word: w.word,
+                start: w.start,
+                globalIndex: currentWordIndex,
+                sourceType: 'manual-mark'
+            });
+            isMarked = true;
         }
+        syncMarkedWordVisual(currentWordIndex, isMarked);
         const arr = Array.from(markedMap.values());
         saveToDB('marks', arr);
-        
-        if(isChunkMode) renderChunkMode(); else renderTranscript();
-        forceUpdateUI(audioPlayer.currentTime);
+        syncAnnotationGenerationEntryStatus();
     }
 
     highlightColorInput.addEventListener('input', e => {
@@ -4572,7 +5170,7 @@
         localStorage.setItem('sentenceColor', e.target.value);
     });
 
-    [hotkeyInput, hotkeyNotesInput, hotkeyBackwardInput, hotkeyForwardInput, hotkeyChunkCnInput, hotkeyChunkShadowInput, hotkeyChunkNoteInput].filter(Boolean).forEach(inp => {
+    [hotkeyInput, hotkeyNotesInput, hotkeyAnnotationBubbleInput, hotkeyBackwardInput, hotkeyForwardInput, hotkeyChunkCnInput, hotkeyChunkShadowInput, hotkeyChunkNoteInput].filter(Boolean).forEach(inp => {
        inp.addEventListener('keydown', e => {
            e.preventDefault();
            const validKey = (e.key.length === 1) ? e.key.toLowerCase() : e.key;
@@ -4580,6 +5178,7 @@
            
            if(inp === hotkeyInput) { markKey = validKey; localStorage.setItem('markKey', markKey); }
            if(inp === hotkeyNotesInput) { notesKey = validKey; localStorage.setItem('notesKey', notesKey); }
+           if(inp === hotkeyAnnotationBubbleInput) { annotationBubbleKey = validKey; localStorage.setItem('annotationBubbleKey', annotationBubbleKey); }
         if(inp === hotkeyChunkCnInput) { chunkCnKey = validKey; localStorage.setItem('chunkCnKey', chunkCnKey); }
            if(inp === hotkeyChunkShadowInput) { chunkShadowKey = validKey; localStorage.setItem('chunkShadowKey', chunkShadowKey); }
            if(inp === hotkeyChunkNoteInput) { chunkNoteKey = validKey; localStorage.setItem('chunkNoteKey', chunkNoteKey); }
@@ -4693,11 +5292,17 @@
                 const arr = validateMarksArray(JSON.parse(rawText), words.length);
                 markedMap.clear();
                 arr.forEach(mark => {
-                    if (mark.globalIndex < words.length) markedMap.set(mark.globalIndex, mark);
+                    if (mark.globalIndex < words.length) {
+                        markedMap.set(mark.globalIndex, {
+                            ...mark,
+                            sourceType: String(mark.sourceType || mark.source || 'marks-json')
+                        });
+                    }
                 });
-                saveToDB('marks', arr); 
+                saveToDB('marks', Array.from(markedMap.values())); 
                 if(isChunkMode) renderChunkMode(); else renderTranscript();
                 forceUpdateUI(audioPlayer.currentTime);
+                syncAnnotationGenerationEntryStatus();
                 showToast('Marks imported', 'success');
             } catch(x){ showError('MARKS_IMPORT', x && x.message ? x.message : 'Invalid marks file'); }
         });
@@ -4747,8 +5352,8 @@
           const segIdx = (!isChunkMode && highlightMode === 2)
             ? getCurrentSegmentIndex(currentTime)
             : ((!isChunkMode && idx !== -1 && words[idx]) ? words[idx].segIndex : -1);
-          const effectiveWordIdx = (highlightMode === 1 || isChunkMode) ? idx : -1;
-          const signature = `${isChunkMode ? 'chunk' : 'line'}|${highlightMode}|${effectiveWordIdx}|${chunkIdx}|${segIdx}`;
+          const signatureWordIdx = idx;
+          const signature = `${isChunkMode ? 'chunk' : 'line'}|${highlightMode}|${signatureWordIdx}|${chunkIdx}|${segIdx}`;
           if (signature !== playbackUiSignature) {
             playbackUiSignature = signature;
             window.mainUpdateHighlight(idx);
@@ -4784,9 +5389,9 @@
           if (!note || !note.id) return;
           const tag = getChunkNoteTagById(note.id);
           if (tag) {
-            const rect = tag.getBoundingClientRect();
-            const w = Math.max(40, Math.round(rect.width));
-            const h = Math.max(18, Math.round(rect.height));
+            const contentBox = getChunkNoteContentBoxSize(tag);
+            const w = Math.max(40, Math.round(contentBox && Number.isFinite(contentBox.width) ? contentBox.width : 0));
+            const h = Math.max(18, Math.round(contentBox && Number.isFinite(contentBox.height) ? contentBox.height : 0));
             note.w = w;
             note.h = h;
           }

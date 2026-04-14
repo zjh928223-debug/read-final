@@ -1,0 +1,50 @@
+{
+  "segments": [
+    {
+      "start": 0,
+      "end": 2,
+      "text": "She looked up the word before class started.",
+      "words": [
+        { "word": "She", "start": 0, "end": 0.3 },
+        { "word": "looked", "start": 0.3, "end": 0.7 },
+        { "word": "up", "start": 0.7, "end": 0.9 },
+        { "word": "the", "start": 0.9, "end": 1.1 },
+        { "word": "word", "start": 1.1, "end": 1.4 },
+        { "word": "before", "start": 1.4, "end": 1.7 },
+        { "word": "class", "start": 1.7, "end": 1.9 },
+        { "word": "started.", "start": 1.9, "end": 2.0 }
+      ]
+    },
+    {
+      "start": 2,
+      "end": 4,
+      "text": "The rare animal crossed the road at dusk.",
+      "words": [
+        { "word": "The", "start": 2.0, "end": 2.2 },
+        { "word": "rare", "start": 2.2, "end": 2.5 },
+        { "word": "animal", "start": 2.5, "end": 2.9 },
+        { "word": "crossed", "start": 2.9, "end": 3.2 },
+        { "word": "the", "start": 3.2, "end": 3.4 },
+        { "word": "road", "start": 3.4, "end": 3.6 },
+        { "word": "at", "start": 3.6, "end": 3.8 },
+        { "word": "dusk.", "start": 3.8, "end": 4.0 }
+      ]
+    },
+    {
+      "start": 4,
+      "end": 6,
+      "text": "Please keep in touch after you move to Beijing.",
+      "words": [
+        { "word": "Please", "start": 4.0, "end": 4.2 },
+        { "word": "keep", "start": 4.2, "end": 4.5 },
+        { "word": "in", "start": 4.5, "end": 4.7 },
+        { "word": "touch", "start": 4.7, "end": 5.0 },
+        { "word": "after", "start": 5.0, "end": 5.2 },
+        { "word": "you", "start": 5.2, "end": 5.4 },
+        { "word": "move", "start": 5.4, "end": 5.7 },
+        { "word": "to", "start": 5.7, "end": 5.9 },
+        { "word": "Beijing.", "start": 5.9, "end": 6.0 }
+      ]
+    }
+  ]
+}

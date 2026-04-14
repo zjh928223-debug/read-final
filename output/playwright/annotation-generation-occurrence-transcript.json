@@ -1,0 +1,49 @@
+{
+  "segments": [
+    {
+      "start": 0,
+      "end": 2,
+      "text": "The city looked immense from the hill.",
+      "words": [
+        { "word": "The", "start": 0.0, "end": 0.2 },
+        { "word": "city", "start": 0.2, "end": 0.5 },
+        { "word": "looked", "start": 0.5, "end": 0.8 },
+        { "word": "immense", "start": 0.8, "end": 1.2 },
+        { "word": "from", "start": 1.2, "end": 1.4 },
+        { "word": "the", "start": 1.4, "end": 1.6 },
+        { "word": "hill.", "start": 1.6, "end": 2.0 }
+      ]
+    },
+    {
+      "start": 2,
+      "end": 4.5,
+      "text": "His family built immense wealth over three generations.",
+      "words": [
+        { "word": "His", "start": 2.0, "end": 2.2 },
+        { "word": "family", "start": 2.2, "end": 2.6 },
+        { "word": "built", "start": 2.6, "end": 2.9 },
+        { "word": "immense", "start": 2.9, "end": 3.3 },
+        { "word": "wealth", "start": 3.3, "end": 3.7 },
+        { "word": "over", "start": 3.7, "end": 3.9 },
+        { "word": "three", "start": 3.9, "end": 4.2 },
+        { "word": "generations.", "start": 4.2, "end": 4.5 }
+      ]
+    },
+    {
+      "start": 4.5,
+      "end": 7,
+      "text": "Please keep in touch with your teachers after graduation.",
+      "words": [
+        { "word": "Please", "start": 4.5, "end": 4.8 },
+        { "word": "keep", "start": 4.8, "end": 5.1 },
+        { "word": "in", "start": 5.1, "end": 5.3 },
+        { "word": "touch", "start": 5.3, "end": 5.6 },
+        { "word": "with", "start": 5.6, "end": 5.8 },
+        { "word": "your", "start": 5.8, "end": 6.0 },
+        { "word": "teachers", "start": 6.0, "end": 6.4 },
+        { "word": "after", "start": 6.4, "end": 6.6 },
+        { "word": "graduation.", "start": 6.6, "end": 7.0 }
+      ]
+    }
+  ]
+}

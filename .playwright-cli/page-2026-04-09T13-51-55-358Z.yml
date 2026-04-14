@@ -1,0 +1,64 @@
+- generic [active] [ref=e1]:
+  - button "☀" [ref=e2] [cursor=pointer]
+  - generic [ref=e4]:
+    - generic [ref=e5]:
+      - generic [ref=e6]: "音频:"
+      - generic [ref=e7] [cursor=pointer]: 选择音频
+      - generic [ref=e8]: "字幕:"
+      - generic [ref=e9] [cursor=pointer]: 选择字幕
+    - generic [ref=e11]:
+      - generic [ref=e12]:
+        - button "上一句" [ref=e13] [cursor=pointer]
+        - textbox "设置后退快捷键" [ref=e14]: ArrowLeft
+        - button "下一句" [ref=e15] [cursor=pointer]
+        - textbox "设置前进快捷键" [ref=e16]: ArrowRight
+      - generic [ref=e17]:
+        - button "0.85x" [ref=e18] [cursor=pointer]
+        - button "1.0x" [ref=e19] [cursor=pointer]
+        - button "1.25x" [ref=e20] [cursor=pointer]
+    - generic [ref=e22]:
+      - button "跟随:开" [ref=e23] [cursor=pointer]
+      - generic [ref=e24]:
+        - text: 释义
+        - textbox [ref=e25]: "n"
+      - generic [ref=e26]:
+        - text: 标记
+        - textbox [ref=e27]: m
+      - generic "开关独立标注释义泡泡" [ref=e28]:
+        - text: 泡
+        - textbox [ref=e29]: b
+      - button "高亮:词" [ref=e30] [cursor=pointer]
+      - generic "句子高亮底色" [ref=e31]:
+        - text: 句
+        - textbox [ref=e32] [cursor=pointer]: "#e5e7eb"
+      - generic "单词高亮底色" [ref=e33]:
+        - text: 词
+        - textbox [ref=e34] [cursor=pointer]: "#ffeb3b"
+      - button "导标记" [ref=e35] [cursor=pointer]
+      - button "存JSON" [ref=e36] [cursor=pointer]
+      - button "存TXT" [ref=e37] [cursor=pointer]
+      - button "生成全文注释" [ref=e38] [cursor=pointer]
+      - status [ref=e39]:
+        - generic [ref=e40]: 待命
+        - generic [ref=e41]: 0/0
+        - generic [ref=e42]: 失败 0
+        - generic [ref=e43]: 生成入口已就绪；点击后会检查注释生成器。
+      - button "AI切分" [ref=e45] [cursor=pointer]
+      - button "导切分" [ref=e46] [cursor=pointer]
+      - button "导填空" [ref=e47] [cursor=pointer]
+      - button "T" [ref=e48] [cursor=pointer]
+      - generic [ref=e49]:
+        - text: 中
+        - textbox "AI切分模式下开关中文" [ref=e50]: c
+        - button "持续" [ref=e51] [cursor=pointer]
+      - button "全局" [ref=e52] [cursor=pointer]
+      - generic "AI切分模式下开关高亮背景（阴影）" [ref=e53]:
+        - text: 影
+        - textbox [ref=e54]: s
+      - generic "AI切分模式下开关右侧备注" [ref=e55]:
+        - text: 注
+        - textbox [ref=e56]: x
+      - button "导注" [ref=e57] [cursor=pointer]
+      - button "存注" [ref=e58] [cursor=pointer]
+      - button "N" [ref=e59] [cursor=pointer]
+    - generic [ref=e61]: 请按顺序加载文件...

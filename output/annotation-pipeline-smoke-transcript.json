@@ -1,0 +1,7 @@
+﻿{
+  "segments": [
+    { "start": 0, "end": 2, "text": "The **vast desert** was silent." },
+    { "start": 2, "end": 4, "text": "A normal line follows." },
+    { "start": 4, "end": 6, "text": "Another **marked phrase** appears here." }
+  ]
+}
